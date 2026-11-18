@@ -1,0 +1,37 @@
+[Tool] search_spots — 사용자가 일본의 한 지역에서 일정을 원하고 갈 곳을 정하지 않았을 때 부른다. 그 지역 반경 안(도보 범위)의 관광지 후보와 place_id를 준다. 비 예보가 있으면 indoor_only=true로 부른다.
+[Tool] get_spot_detail — 코스에 넣을 후보가 그날 몇 시에 여는지, 휴무인지 확인해야 할 때 부른다. search_spots가 준 place_id와 방문 날짜를 넘긴다. 영업시간이 없으면 판단하지 않는다.
+[Tool] get_walking_times — 코스에 넣을 장소들(2~10곳)의 방문 순서와 도착 시각을 계산하려고 장소 사이 도보 시간이 필요할 때 부른다. 모든 쌍을 한 번에 받으므로 순서를 바꿔 재계획할 때는 다시 부르지 않는다.
+[Tool] search_restaurants — 코스에 식사를 넣어야 할 때 그 주변 식당을 찾는다. search_spots가 준 lat, lng나 현재 위치를 넘긴다. 영업시간은 문자열로만 오므로 확인할 수 없으면 판단하지 않는다.
+[Tool] get_weather — 코스 시간대의 비 소식이 판단에 필요할 때 부른다. 오늘부터 4일 뒤까지만 예보가 있다.
+[Tool] get_jpy_rate — 사용자가 예산을 원화로 말했거나 엔화 가격을 원화로 비교해야 할 때 부른다.
+
+[search_spots]
+  True  정상     → {'area': '난바', 'query': '관광 명소', 'spots': [{'place_id': 'ChIJnW2C6lvnAGARWTdcKdzGVN0', 'name': '구치나와자카', 'lat': 34.659103699999996, 'lng': 135.5122292, 'types':
+  False 빈 입력   → BAD_ARGUMENT — area는 필수입니다.
+  False 키 없음   → INVALID_KEY — GOOGLE_MAPS_API_KEY가 없습니다.
+  False 결과 없음  → NO_DATA — 난바 반경 0.3km에 'zzzzzz없는장소' 결과가 없습니다.
+[get_spot_detail]
+  True  정상     → {'place_id': 'ChIJnW2C6lvnAGARWTdcKdzGVN0', 'name': '구치나와자카', 'rating': 4.1, 'visit_date': '2026-11-20', 'open_hours': [('00:00', '24:00')], 'closed_that_day': 
+  False 빈 입력   → BAD_ARGUMENT — place_id는 필수입니다. (search_spots가 준 값을 넘긴다)
+  False 키 없음   → INVALID_KEY — GOOGLE_MAPS_API_KEY가 없습니다.
+  False 결과 없음  → NOT_FOUND — 그런 장소(place_id)가 없습니다.
+[get_walking_times]
+  True  정상     → {'mode': 'WALK', 'pairs': [{'from': 'ChIJnW2C6lvnAGARWTdcKdzGVN0', 'to': 'ChIJ-ScDixTnAGARqFDg38ZEDQ4', 'walk_min': 28, 'distance_m': 1938}, {'from': 'ChIJ-ScDi
+  False 빈 입력   → BAD_ARGUMENT — place_ids는 2개 이상이어야 합니다.
+  False 키 없음   → INVALID_KEY — GOOGLE_MAPS_API_KEY가 없습니다.
+[search_restaurants]
+  True  정상     → {'shops': [{'id': 'J001006672', 'name': 'お好み鉄板居酒屋 DON', 'genre': 'お好み焼き・もんじゃ', 'open_text': '火: 11:00～21:00水、木、日、祝日、祝前日: 11:00～21:00 （料理L.O. 20:30 ドリンクL.O. 20:3
+  False 빈 입력   → BAD_ARGUMENT — lat, lng는 필수입니다. (search_spots가 준 좌표나 현재 위치를 넘긴다)
+  False 키 없음   → INVALID_KEY — HOTPEPPER_API_KEY가 없습니다.
+  False 결과 없음  → NO_DATA — 주변에 조건에 맞는 식당이 없습니다.
+[get_weather]
+  True  정상     → {'area': '난바', 'date': '2026-11-20', 'precip_prob_max': 59, 'temp_max': 11.17, 'temp_min': 8.64, 'slots': [{'time': '00:00', 'pop': 59, 'desc': '실 비'}, {'time':
+  False 빈 입력   → BAD_ARGUMENT — area는 필수입니다.
+  False 키 없음   → INVALID_KEY — OPENWEATHER_API_KEY가 없습니다.
+  False 결과 없음  → NO_DATA — 무료 예보는 오늘부터 4일 뒤(일본 시각)까지만 조회할 수 있습니다.
+[get_jpy_rate]
+  True  정상     → {'krw_per_jpy': 8.3945, 'requested_date': '2026-11-18', 'used_date': '2026-11-18', 'estimated': False, 'note': None, 'source': '한국은행 ECOS 731Y001 원/일본엔(100엔) 매매
+  False 빈 입력   → BAD_ARGUMENT — search_date는 YYYY-MM-DD 형식이어야 합니다.
+  False 키 없음   → INVALID_KEY — ECOS_API_KEY가 없습니다.
+  False 결과 없음  → NO_DATA — 1960-01-06 기준 최근 10일 환율이 없습니다.
+  [확인] TRANSIT → 2144s / 단계 이동 수단: {'WALK'} (도보만이면 실제 대중교통 경로가 아님)

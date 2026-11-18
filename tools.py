@@ -16,7 +16,7 @@ Tool 목록 (모두 외부 API Tool, 자세한 명세는 docs/Tool정의서.md)
     ③-3 get_walking_times   F3004  Google Route Matrix (WALK)  — 장소 사이 도보 시간
     ③-4 search_restaurants  F3004  HotPepper グルメ            — 주변 식당, 영업시간 문자열
     ③-5 get_weather         판단   OpenWeatherMap              — 3시간 단위 강수확률, 기온 (4일 뒤까지)
-    ③-6 get_jpy_rate        선택   한국은행 ECOS               — 엔 → 원 환율
+    ③-6 get_jpy_rate        판단   한국은행 ECOS               — 엔 → 원 환율 (원화 예산과 엔화 가격대 비교)
 """
 import math
 import os
@@ -331,7 +331,7 @@ def get_weather(area: str, target_date: str):
                           "desc": ((it.get("weather") or [{}])[0]).get("description")} for it in slots],
                "note": "그날 남은 시간대만 포함" if day == today else None})
 
-# ③-6 엔 → 원 환율 — 한국은행 ECOS (선택)
+# ③-6 엔 → 원 환율 — 한국은행 ECOS (예산 판단: 식당 가격대가 엔화로만 오므로 원화 상한과 비교할 때 쓴다)
 # 통계표 731Y001 「주요국 통화의 대원화환율」, 항목 0000002 「원/일본엔(100엔)」, 일별(D)
 ECOS_URL = "https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/10/731Y001/D/{start}/{end}/0000002"
 ECOS_KEY_NAME = "ECOS_API_KEY"

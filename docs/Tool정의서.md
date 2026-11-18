@@ -82,6 +82,7 @@
 | 언제 쓰는가 | 코스에 **식사를 넣어야 할 때**. search_spots가 준 좌표나 현재 위치를 넘김 |
 | 입력 | `lat`, `lng` (필수), `keyword` (일본어 권장, 예: 居酒屋 · ラーメン), `radius_m` (300 · 500 · 1000 · 2000 · 3000) |
 | 출력 | `shops[]`: `id`, `name`, `genre`, `open_text`, `close_text`, `budget_text`, `address`, `lat`, `lng`, `url` / `total_available` |
+| 🔧 변경 예정 | 예산 판단용으로 `budget.code` · `budget.name`(정해진 17단계 구간, 예: B002 "2001～3000円")을 함께 돌려줌. `budget_text`(average)는 자유 형식이라 화면 표시용으로만 씀 |
 | 실패 | 좌표 없음 · 반경 값 오류 → `BAD_ARGUMENT` / 본문 오류 2000 → `INVALID_KEY`, 3000 → `BAD_ARGUMENT` / 결과 없음 → `NO_DATA` |
 | 비고 | **오류도 HTTP 200** → 본문 `results.error` 확인. `open_text`는 자유 형식(「火: 11:00～21:00水、木…」, 「翌0:00」)이라 판단 단계 파서가 해석. 해석 못 하면 판단 불가. `close_text`에 광고 문구가 섞일 수 있음 |
 | 이용 조건 | 크레딧 표시 필수, **캐시 24시간 안에 갱신**, 제3자 DB 복제 금지 |
@@ -98,11 +99,12 @@
 | 🔧 변경 예정 | 좌표 입력 추가 |
 | 이용 조건 | 화면에 "Weather data © OpenWeather" 표기 |
 
-### 2-6. `get_jpy_rate` — 예산 환산 (선택)
+### 2-6. `get_jpy_rate` — 예산 판단용 환율
 | 항목 | 내용 |
 |---|---|
 | 외부 API | 한국은행 ECOS 통계표 `731Y001`, 항목 `0000002`(원/일본엔(100엔)), 일별 |
-| 언제 쓰는가 | 사용자가 **예산을 원화로** 말했을 때 |
+| 언제 쓰는가 | 사용자가 식사 **상한 금액을 원화로** 말해, 엔화로만 오는 식당 가격대(HotPepper `budget`, Google `priceRange`)와 비교해야 할 때. 단순 환율 질문("지금 엔화 환율 얼마야?")에도 씀 |
+| 판단에서 쓰는 곳 | 기획서 4-2 조건 6: 식당 예산 구간 상한(엔) × `krw_per_jpy` ≤ 1인 상한(원) |
 | 입력 | `search_date` (선택, 기본 오늘 KST, 미래 불가) |
 | 출력 | `krw_per_jpy`, `requested_date`, `used_date`, `estimated`, `note`, `source` |
 | 실패 | 날짜 형식 · 미래 → `BAD_ARGUMENT` / `INFO-100` → `INVALID_KEY` / `INFO-200` → `NO_DATA` / `ERROR-3xx` → `BAD_ARGUMENT` / `ERROR-602` → `RATE_LIMIT` |
