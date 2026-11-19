@@ -22,6 +22,7 @@ from langgraph.graph import END, START, StateGraph
 
 from .. import config
 from .judge import judge as judge_fn_default
+from .memory import MEMORY
 from .nodes import NO_TOOL_INTENTS, make_nodes
 from .state import State
 
@@ -30,7 +31,8 @@ def _noop(*_, **__):
     return None
 
 
-def make_graph(llm_analyze, llm_answer, emit=_noop, judge_fn=judge_fn_default, checkpointer=None):
+def make_graph(llm_analyze, llm_answer, emit=_noop, judge_fn=judge_fn_default):
+    # 체크포인터는 붙이지 않는다. Memory 는 memory.py 의 요약 저장소 (이유는 memory.py 참고)
     nodes = make_nodes(llm_analyze, llm_answer, emit, judge_fn)
 
     def traced(name, fn):                         # 단계 진입 · 종료 기록 (노드는 그대로)
@@ -60,15 +62,21 @@ def make_graph(llm_analyze, llm_answer, emit=_noop, judge_fn=judge_fn_default, c
                             lambda s: "respond" if s["feasible"] or s.get("stop_reason") == "limit" else "plan",
                             ["plan", "respond"])
     g.add_edge("respond", END)
-    return g.compile(checkpointer=checkpointer)
+    return g.compile()
 
 
-def run_agent(app, user, *, now=None, location=None, session_id=None):
-    """그래프 한 번 실행. recursion_limit 을 넘거나 예외가 나도 서비스가 죽지 않게 안내 문장으로 바꾼다 (NF3003 · NF3004)."""
+def run_agent(app, user, *, now=None, location=None, session_id=None, memory_store=MEMORY):
+    """그래프 한 번 실행. recursion_limit 을 넘거나 예외가 나도 서비스가 죽지 않게 안내 문장으로 바꾼다 (NF3003 · NF3004).
+    같은 session_id 면 이전 요약(Memory)을 넘기고, 끝나면 새 요약만 저장한다 (F3010). memory_store=None 이면 기억하지 않는다."""
     sid = session_id or uuid.uuid4().hex[:8]
-    cfg = {"recursion_limit": config.RECURSION_LIMIT, "configurable": {"thread_id": sid}}
+    cfg = {"recursion_limit": config.RECURSION_LIMIT}
+    prev = memory_store.get(sid) if memory_store else None
     try:
-        return app.invoke({"session_id": sid, "user": user, "now": now, "location": location}, config=cfg)
+        out = app.invoke({"session_id": sid, "user": user, "now": now, "location": location, "memory": prev},
+                         config=cfg)
+        if memory_store:
+            memory_store.save(sid, out.get("memory"))
+        return out
     except GraphRecursionError:
         return {"session_id": sid, "stop_reason": "recursion",
                 "answer": "처리 단계가 너무 많아 멈췄습니다(재계획 상한). 조건을 조금 바꿔 다시 요청해 주세요."}

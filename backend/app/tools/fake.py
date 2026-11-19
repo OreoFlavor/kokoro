@@ -212,31 +212,11 @@ def fake_get(url, params=None, timeout=None, **_):
     return _Response({}, 404)
 
 
-# ── 켜기 · 끄기 ─────────────────────────────────────────────
-_saved = {}
-
-
+# ── 켜기 ────────────────────────────────────────────────────
 def install():
-    """가짜 응답 모드 켜기 — 외부 API 키를 연습용 키로 바꾸고 requests 를 가로챈다. LLM(GMS) 키는 건드리지 않는다."""
-    if _saved:
-        return
-    _saved["get"], _saved["request"] = requests.get, requests.request
-    _saved["env"] = {n: os.environ.get(n) for n in KEY_NAMES}
+    """가짜 응답 모드 켜기 — 외부 API 키를 연습용 키로 바꾸고 requests 를 가로챈다. LLM(GMS) 키는 건드리지 않는다.
+    시험 스크립트 한 번 동안만 쓰므로 되돌리는 함수는 두지 않는다 (프로세스가 끝나면 원래대로)."""
     for n in KEY_NAMES:
         os.environ[n] = FAKE_KEY
     requests.get, requests.request = fake_get, fake_request
-    clear_cache()
-
-
-def uninstall():
-    """원래대로 되돌리기"""
-    if not _saved:
-        return
-    requests.get, requests.request = _saved["get"], _saved["request"]
-    for n, v in _saved["env"].items():
-        if v is None:
-            os.environ.pop(n, None)
-        else:
-            os.environ[n] = v
-    _saved.clear()
     clear_cache()

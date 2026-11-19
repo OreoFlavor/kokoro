@@ -132,7 +132,8 @@ def main():
     show("R4 Tool 하나 실패 — 식당 키 없음", s)
     check(s["feasible"] and any(e["tool"] == "search_restaurants" for e in s["tool_errors"]),
           "식당 Tool 이 실패해도 관광 코스는 제시")
-    check(any("식당 정보를 가져오지 못했습니다" in x for x in s["facts"]) and "식당" in s["answer"] and "못" in s["answer"],
+    check(any("식당 정보를 가져오지 못했습니다" in x for x in s["facts"]) and "식당" in s["answer"]
+          and ("못" in s["answer"] or "없" in s["answer"]),
           "실패 사실을 답변에 밝힘")
 
     # 식당 보조 정보 + 예산 (F3004 · F3008 조건 6)

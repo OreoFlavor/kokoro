@@ -10,6 +10,15 @@ from .state import Analysis
 WEEKDAYS = "월화수목금토일"
 
 
+def memory_brief(memory) -> str:
+    """모델에게 보여 줄 이전 맥락 — 조건과 코스 이름 · 시각만 (Tool 원본은 Memory 에 없다)"""
+    if not memory:
+        return "없음"
+    cond = {k: v for k, v in (memory.get("conditions") or {}).items() if v not in (None, False, [], "")}
+    course = [f"{s['name']} {s['arrive']}~{s['depart']}" for s in memory.get("course") or []]
+    return f"조건 {cond} / 코스 {course or '없음'}"
+
+
 def make_llm_fns():
     """(llm_analyze, llm_answer). GMS 키가 없으면 None — 호출하는 쪽이 설정 안내로 바꾼다."""
     llm = config.get_llm()
@@ -17,9 +26,10 @@ def make_llm_fns():
         return None
     analyzer = llm.with_structured_output(Analysis)
 
-    def llm_analyze(user, now, has_location):
+    def llm_analyze(user, now, has_location, memory=None):
         prompt = ANALYZE.format(now=now.strftime("%Y-%m-%d %H:%M"), weekday=WEEKDAYS[now.weekday()] + "요일",
-                                areas=area_list(), has_location="있음" if has_location else "없음", user=user)
+                                areas=area_list(), has_location="있음" if has_location else "없음",
+                                memory=memory_brief(memory), user=user)
         return analyzer.invoke(prompt).model_dump()
 
     def llm_answer(user, intent, facts):

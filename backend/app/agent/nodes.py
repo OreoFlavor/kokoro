@@ -12,6 +12,7 @@ from .. import config
 from ..tools import TOOLS, fail
 from ..tools.common import AREAS, JST
 from .judge import JUDGE_POOL, _rainy, filter_candidates, hm_to_min, judge_shops, min_to_hm
+from .memory import MAX_TURNS
 
 DEFAULT_KINDS = ["박물관", "시장", "전망대"]     # 종류를 말하지 않았을 때 (기획 검증: "관광 명소"는 24시간 공원이 많음)
 PER_KIND = 2                                   # 검색어마다 후보 몇 곳
@@ -21,6 +22,11 @@ RADIUS_STEP = 0.5
 FATAL_CODES = {"INVALID_KEY", "RATE_LIMIT"}    # 다시 해도 같은 실패 → 재계획하지 않고 안내
 NO_TOOL_INTENTS = {"chitchat", "help"}
 STATION_TYPES = {"train_station", "transit_station", "subway_station"}
+COND_KEYS = ("area", "use_location", "return_place", "return_time", "duration_min", "count_min", "count_max",
+             "count_exact", "kinds", "indoor_only", "include_meal", "meal_keyword", "budget_krw", "budget_jpy")
+COND_NAMES = {"area": "지역", "return_place": "복귀 지점", "return_time": "복귀 시각", "duration_min": "남은 시간(분)",
+              "count_min": "최소 곳 수", "count_max": "최대 곳 수", "kinds": "종류", "indoor_only": "실내만",
+              "include_meal": "식사 포함", "meal_keyword": "음식", "budget_krw": "예산(원)", "budget_jpy": "예산(엔)"}
 REQUEST_WORDS = re.compile(r"추천|코스|어디\s*(갈|가)|갈\s*곳|돌\s*(곳|고)|짜\s*줘|가볼|가 볼")
 
 
@@ -51,6 +57,14 @@ def deadline_of(cond, now: datetime):
     return None
 
 
+def start_min_of(state) -> int:
+    """첫 출발 시각(분) — 보통 지금, "여기 30분 더"면 현재 장소의 늦춘 출발 시각"""
+    if state.get("resume"):
+        return state["resume"]["start_min"]
+    now = now_of(state)
+    return now.hour * 60 + now.minute
+
+
 # 모델이 채운 값이 실제 문장에 근거가 있는지 확인하는 표현 — 없으면 그 값을 버린다 (4.2: 임의로 채우지 않는다)
 _GROUNDS = {
     "duration_min": r"\d+\s*(시간|분)|(한|두|세|네|다섯)\s*시간|반나절",
@@ -60,7 +74,10 @@ _GROUNDS = {
     "budget_krw": r"원|만\s*원",
     "budget_jpy": r"엔|円",
     "return_place": r"역|호텔|숙소|으로|로\s*(돌아|복귀)|까지",
+    "extend_min": r"\d+\s*분|시간",
+    "use_location": r"현재\s*위치|지금\s*위치|내\s*위치|근처|여기",
 }
+FOLLOW_WORDS = re.compile(r"같은\s*조건|그대로|아까|방금|대신|바꿔|바꾸|만\s|더\s*있을|한\s*곳\s*더")
 
 
 def ground_conditions(cond: dict, text: str) -> list:
@@ -68,6 +85,11 @@ def ground_conditions(cond: dict, text: str) -> list:
     dropped = []
     for k, pattern in _GROUNDS.items():
         if cond.get(k) not in (None, False, [], "") and not re.search(pattern, text):
+            cond[k] = None
+            dropped.append(k)
+    for k in ("return_place", "area"):                       # 장소 이름은 그 이름이 문장에 실제로 있어야 한다
+        v = cond.get(k)
+        if v and str(v).replace(" ", "") not in text.replace(" ", ""):
             cond[k] = None
             dropped.append(k)
     if cond.get("count_min") is None and cond.get("count_max") is None:
@@ -107,10 +129,9 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
     # ── ① analyze (F3005): 모델은 의도와 조건만 채운다. 빠진 조건 판단은 코드가 ──
     def analyze(state):
         now = now_of(state)
-        raw = llm_analyze(state["user"], now, bool(state.get("location")))
-        cond = {k: raw.get(k) for k in ("area", "use_location", "return_place", "return_time", "duration_min",
-                                        "count_min", "count_max", "count_exact", "kinds", "indoor_only",
-                                        "include_meal", "meal_keyword", "budget_krw", "budget_jpy")}
+        memory = state.get("memory")
+        raw = llm_analyze(state["user"], now, bool(state.get("location")), memory)
+        cond = {k: raw.get(k) for k in COND_KEYS + ("extend_min",)}
         notes = []
         dropped = ground_conditions(cond, state["user"])
         if dropped:                                                          # 모델이 추측해 넣은 값 → 버린다
@@ -129,10 +150,65 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
         if cond.get("count_min") and cond.get("count_min") == cond.get("count_max"):   # "세 곳" = 정확한 수 → 줄이지 않는다
             cond["count_exact"] = True
         cond["kinds"] = [k for k in (cond.get("kinds") or []) if k] or None
+        extend_min = cond.pop("extend_min", None)
+        if extend_min:                      # "여기 30분 더": 30분은 머무는 시간이지 남은 시간이 아니고, '여기'는 기기 좌표가 아니다
+            if cond.get("duration_min") == extend_min:
+                cond["duration_min"] = None
+            cond["use_location"] = False
+
+        # ── 후속 요청 (F3010): 이번 문장에서 말한 조건만 덮어쓰고 나머지는 이전 값을 유지한다 ──
+        prev = (memory or {}).get("conditions") or {}
+        said = {k for k in COND_KEYS if cond.get(k) not in (None, False, [], "")}
+        explicit = (bool(raw.get("follow_up")) or bool(extend_min)          # 이어서 바꾸는 말이라고 분명히 함
+                    or bool(FOLLOW_WORDS.search(state["user"])))           # 모델이 놓쳐도 표현으로 한 번 더 본다
+        follow_up = bool(prev) and (explicit or (raw.get("intent") in (None, "course")
+                                                 and not (said & {"area", "use_location", "return_time", "duration_min"})))
+        new_area = "area" in said and prev.get("area") and cond["area"] != prev.get("area")
+        if follow_up and new_area and not FOLLOW_WORDS.search(state["user"]):   # 다른 지역을 말하면 새 일정
+            follow_up = False
+        changed = []
+        if follow_up:
+            merged = dict(prev)
+            for k in said:
+                merged[k] = cond[k]
+            if said & {"count_min", "count_max"}:                            # 곳 수는 세 칸을 함께 바꾼다
+                merged["count_exact"] = bool(cond.get("count_exact"))
+            if new_area and "return_place" not in said:                      # 복귀 지점은 지역에 묶인 값
+                merged["return_place"] = None
+            if "return_time" in said:                                        # 복귀 기준은 하나만
+                merged["duration_min"] = None
+            elif "duration_min" in said:
+                merged["return_time"] = None
+            changed = sorted(k for k in said if prev.get(k) != cond.get(k))
+            cond = merged
+            emit("decision", kind="follow_up", value=changed, reason="이전 조건을 이어받아 바뀐 조건만 갱신")
+            if changed:
+                notes.append("이전 조건에서 바뀐 것: " + ", ".join(
+                    f"{COND_NAMES.get(k, k)} {prev.get(k) if prev.get(k) not in (None, False) else '없음'} → {cond.get(k)}"
+                    for k in changed) + " (나머지 조건은 그대로)")
         cond["radius_km"] = DEFAULT_RADIUS
+        user_conditions = {k: cond.get(k) for k in COND_KEYS}
+
+        # ── "여기 30분 더 있을래": 이전 코스에서 지금 머무는 장소를 찾고, 그 출발만 늦춘다 ──
+        resume = None
+        if extend_min:
+            course = (memory or {}).get("course") or []
+            here = next((i for i, s in enumerate(course)
+                         if hm_to_min(s["arrive"]) <= now_min < hm_to_min(s["depart"])), None)
+            if here is None:
+                notes.append(f"이전 코스에서 지금({min_to_hm(now_min)}) 머무는 장소를 찾지 못해 {extend_min}분 연장을 반영하지 못했습니다.")
+            else:
+                stop = course[here]
+                resume = {"stop": stop, "extend_min": int(extend_min), "remaining": course[here + 1:],
+                          "start_min": hm_to_min(stop["depart"]) + int(extend_min)}
+                notes.append(f"{stop['name']}에서 {extend_min}분 더 머물러 {min_to_hm(resume['start_min'])}에 출발하는 것으로 "
+                             f"남은 코스를 다시 판단했습니다 (원래 출발 {stop['depart']}).")
+                emit("decision", kind="extend_stay", value=extend_min, reason=f"현재 장소 {stop['name']}")
 
         intent = raw.get("intent") or "course"
         if intent not in ("course", "rate", "chitchat", "help"):
+            intent = "course"
+        if follow_up and explicit and intent in ("chitchat", "help"):        # 이전 요청을 이어 바꾸는 말 → 코스
             intent = "course"
         if intent == "chitchat" and REQUEST_WORDS.search(state["user"]):     # 요청 표현이 있으면 인사가 아니다
             emit("decision", kind="intent_override", value="course",
@@ -148,6 +224,7 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
         if missing:
             emit("decision", kind="clarify", value=missing, reason="계산할 기준(위치 · 복귀 시각)이 없음")
         return {"intent": intent, "intent_reason": raw.get("intent_reason"), "conditions": cond,
+                "follow_up": follow_up, "changed": changed, "user_conditions": user_conditions, "resume": resume,
                 "missing": missing, "notes": notes, "replan_count": 0, "replan_reasons": [],
                 "strategy": None, "stop_reason": None, "candidates": [], "replaced": [], "details": {},
                 "walks": {}, "slots": [], "shops_raw": [], "rate": None, "cache": {}, "tool_log": [],
@@ -160,12 +237,16 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
         if not state.get("judged"):                                       # 첫 계획
             if state["intent"] == "rate":
                 steps = ["rate"]
+            elif state.get("resume"):                                     # "여기 30분 더" → 남은 코스만 다시 판단
+                steps = ["resume_points", "weather", "details", "walking"]
             else:
                 steps = (["resolve_points"] + ["search_candidates", "weather", "details", "walking"]
                          + (["restaurants"] if cond.get("include_meal") else [])
                          + (["rate"] if cond.get("include_meal") and cond.get("budget_krw") else []))
             return {"plan_steps": steps, "strategy": None}
 
+        if state.get("resume"):             # "30분 더"는 남은 코스만 다시 본다 — 새 후보를 찾지 않는다 (0곳 = 바로 복귀까지 이미 계산함)
+            return {"strategy": None, "plan_steps": [], "stop_reason": "no_strategy"}
         j = state["judged"]
         kinds = set(j.get("fail_kinds") or [])
         cands = list(state["candidates"])
@@ -220,7 +301,17 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
         for step in s["plan_steps"]:
             if fatal:
                 break
-            if step == "resolve_points":                                  # 출발 · 복귀 지점
+            if step == "resume_points":                                   # 지금 머무는 장소에서 다시 출발 (F3010)
+                r, mem = s["resume"], s.get("memory") or {}
+                st = r["stop"]
+                s["origin"] = {"label": st["place_id"], "place_id": st["place_id"], "name": st["name"],
+                               "lat": st.get("lat"), "lng": st.get("lng")}
+                s["return_point"] = dict(mem.get("return_point") or s["origin"])
+                s["candidates"] = [{k: x.get(k) for k in ("place_id", "name", "types", "indoor", "lat", "lng")}
+                                   for x in r["remaining"]]
+                ev.append(f"Memory → 현재 장소 {st['name']}, 남은 장소 {len(r['remaining'])}곳")
+
+            elif step == "resolve_points":                                # 출발 · 복귀 지점
                 loc = s.get("location")
                 ret = None
                 if cond.get("return_place"):
@@ -278,7 +369,7 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
                     notes.append(f"날씨를 확인하지 못해({out['error']['code']}) 비 조건은 판단하지 않았습니다.")
 
             elif step == "details":                                       # F3003 — 판단할 4곳이 찰 때까지만 부른다
-                now_min = now.hour * 60 + now.minute
+                now_min = start_min_of(s)                         # "30분 더"면 늦춘 출발 시각 기준
                 before = set(s["details"])
                 for c in s["candidates"]:
                     fetched = [x for x in s["candidates"] if x["place_id"] in s["details"]]
@@ -300,7 +391,7 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
                 ev.append(f"get_spot_detail × {len(in_use)}곳 (새로 {len(in_use) - len(reused)}곳, 재사용 {len(reused)}곳)")
 
             elif step == "walking":                                       # F3008 도보 시간 (현재 위치 · 후보 · 복귀)
-                now_min = now.hour * 60 + now.minute
+                now_min = start_min_of(s)
                 fetched = [x for x in s["candidates"] if x["place_id"] in s["details"]]
                 usable, _ = filter_candidates([_place_of(x, s["details"]) for x in fetched], now_min)
                 pool = [p["place_id"] for p in usable[:JUDGE_POOL]]
@@ -351,14 +442,15 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
     # ── ④ judge (F3008): 계산은 코드가 ──
     def judge_node(state):
         cond, now = state["conditions"], now_of(state)
-        now_min = now.hour * 60 + now.minute
+        now_min = start_min_of(state)                   # 첫 출발 시각 (보통 지금, "30분 더"면 늦춘 시각)
         fetched = [c for c in state["candidates"] if c["place_id"] in state["details"]]
         places = [_place_of(c, state["details"]) for c in fetched]
         walks = {tuple(k.split("|", 1)): v for k, v in state["walks"].items()}
         o, r = state["origin"], state["return_point"]
         j = judge_fn(places=places, walks=walks, slots=state["slots"], now_min=now_min,
                      deadline_min=deadline_of(cond, now), origin=o["label"], return_label=r["label"],
-                     counts=counts_of(cond))
+                     counts=(list(range(len(state["resume"]["remaining"]), -1, -1)) if state.get("resume")
+                             else counts_of(cond)))          # "30분 더"면 남은 곳 전부 → 하나씩 빼며 → 바로 복귀까지
         shops = []
         if state["shops_raw"]:
             at = hm_to_min(j["course"]["return_arrive"]) if j.get("feasible") else now_min
@@ -386,9 +478,43 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
             answer = "\n".join(body)
         if tail:
             answer = answer.rstrip() + "\n\n" + "\n".join(tail)
-        return {"facts": facts, "answer": answer}
+        return {"facts": facts, "answer": answer, "memory": build_memory(state, answer)}
 
     return {"analyze": analyze, "plan": plan, "execute": execute, "judge": judge_node, "respond": respond}
+
+
+def build_memory(state, answer) -> dict:
+    """다음 요청에 넘길 요약 (F3010). Tool 원본(상세 · 도보 시간 · 식당 · 캐시)은 넣지 않는다."""
+    prev = state.get("memory") or {}
+    now = now_of(state)
+    turns = ((prev.get("turns") or []) + [{"user": state["user"], "answer": str(answer)[:300]}])[-MAX_TURNS:]
+    mem = {**prev, "turns": turns, "last_intent": state.get("intent"), "updated_at": now.isoformat()}
+    if state.get("intent") != "course":                       # 인사 · 사용법 · 환율은 조건 · 코스를 건드리지 않는다
+        return mem
+
+    cond = dict(state.get("user_conditions") or {})
+    if cond.get("duration_min") and not cond.get("return_time"):   # "30분 남았어"는 그 시각 기준 → 복귀 시각으로 바꿔 둔다
+        cond["return_time"] = min_to_hm(deadline_of(cond, now))
+        cond["duration_min"] = None
+    mem["conditions"] = cond
+    for k in ("origin", "return_point"):
+        if state.get(k):
+            mem[k] = {x: state[k].get(x) for x in ("label", "place_id", "name", "lat", "lng")}
+
+    j = state.get("judged") or {}
+    if j.get("feasible"):
+        info = {c["place_id"]: c for c in state.get("candidates", [])}
+        new = [{"place_id": s["place_id"], "name": s["name"], "arrive": s["arrive"], "depart": s["depart"],
+                **{k: info.get(s["place_id"], {}).get(k) for k in ("types", "indoor", "lat", "lng")}}
+               for s in j["course"]["stops"]]
+        r = state.get("resume")
+        if r:                                                 # 지금 장소까지의 이전 코스 + 늦춘 출발 + 새로 판단한 남은 코스
+            old = prev.get("course") or []
+            here = next(i for i, s in enumerate(old) if s["place_id"] == r["stop"]["place_id"])
+            new = old[:here] + [{**old[here], "depart": min_to_hm(r["start_min"])}] + new
+            mem["origin"] = prev.get("origin", mem.get("origin"))
+        mem["course"], mem["course_feasible"] = new, True
+    return mem
 
 
 def _place_of(c, details):
@@ -427,7 +553,11 @@ def build_facts(state) -> list:
 
     j = state.get("judged") or {}
     cond = state.get("conditions", {})
-    if j.get("feasible"):
+    if j.get("feasible") and j["count"] == 0:
+        c = j["course"]
+        f.append(f"남은 장소를 모두 빼야 복귀 시각에 맞는다: {state['origin']['name']}에서 {min_to_hm(start_min_of(state))} 출발 → "
+                 f"{state['return_point']['name']} {c['return_arrive']} 도착 예상 (도보 {c['walk_back']}분)")
+    elif j.get("feasible"):
         c = j["course"]
         f.append(f"추천 코스 ({j['count']}곳, 출발 {state['origin']['name']}):")
         for i, st in enumerate(c["stops"], 1):
@@ -457,7 +587,7 @@ def build_facts(state) -> list:
         f.append("조건 조정 제안: " + ("곳 수를 줄이거나 " if cond.get("count_exact") else "") + "복귀 시각을 늦추면 다시 짜 볼 수 있는지 되묻는다.")
     for r in state.get("replan_reasons", []):
         f.append(f"재계획 {r}")
-    for e in (j.get("excluded") or []):
+    for e in (j.get("excluded") or []) + (j.get("dropped") or []):
         f.append(f"제외: {e['name']} — {e['reason']}")
     for r in state.get("replaced", []):
         f.append(f"제외: {r['name']} — {r['reason']}")
@@ -470,7 +600,8 @@ def build_facts(state) -> list:
         f.append(f"안내: {n}")
     for e in state.get("tool_errors", []):
         if not state.get("fatal") or e["tool"] != state["fatal"]["tool"]:
-            f.append(f"Tool 실패: {e['tool']} {e['code']} — {e['message']}")
+            label = "결과 없음" if e["code"] == "NO_DATA" else "Tool 실패"     # NO_DATA 는 조회는 됐지만 비어 있음
+            f.append(f"{label}: {e['tool']} {e['code']} — {e['message']}")
     if state.get("evidence"):
         f.append("근거: " + " / ".join(state["evidence"]))
     f.append("안내: 영업시간은 Google 정보 기준이라 실제와 다를 수 있다.")

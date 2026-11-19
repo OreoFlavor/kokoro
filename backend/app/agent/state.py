@@ -13,6 +13,13 @@ class State(TypedDict, total=False):
     user: str                  # 사용자 요청 문장
     now: str                   # 기준 시각 (ISO, 일본 시각). 시험 · 시연에서는 덮어쓴다
     location: dict | None      # 사용자 기기 좌표 {"lat", "lng"} ("현재 위치 사용")
+    memory: dict | None        # 같은 세션의 이전 요약 (F3010). respond 가 새 요약으로 바꿔 돌려준다
+
+    # 후속 요청 (F3010)
+    follow_up: bool            # 이전 조건을 이어받았는가
+    changed: list              # 이번 요청에서 바뀐 조건 이름
+    user_conditions: dict      # 사용자가 말한 조건 (재계획이 바꾼 반경 · 실내는 빼고 Memory 에 남긴다)
+    resume: dict | None        # "여기 30분 더" — {"stop", "start_min", "extend_min", "remaining"}
 
     # analyze (F3005)
     intent: str                # course · rate · chitchat · help
@@ -76,3 +83,6 @@ class Analysis(BaseModel):
     meal_keyword: str | None = Field(None, description="원하는 음식 종류를 일본어 키워드로(예: ラーメン, 居酒屋). 말하지 않았으면 비움")
     budget_krw: int | None = Field(None, description="식사 1인 상한 금액을 원화로 말했으면 그 금액(원). 아니면 비움")
     budget_jpy: int | None = Field(None, description="식사 1인 상한 금액을 엔화로 말했으면 그 금액(엔). 아니면 비움")
+    follow_up: bool = Field(False, description="직전 요청의 조건을 이어받아 일부만 바꾸는 말이면 true "
+                                               "(예: '같은 조건에서 19시까지로', '한 곳만 더', '여기 30분 더 있을래'). 새 지역 · 새 일정이면 false")
+    extend_min: int | None = Field(None, description="지금 있는 장소에 더 머물겠다고 한 시간(분). '30분 더 있을래' → 30. 아니면 비움")

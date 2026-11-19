@@ -14,12 +14,16 @@ def _num(s):
     return int(s) if s.isdigit() else _KOR_NUM.get(s)
 
 
-def fake_analyze(user: str, now, has_location: bool) -> dict:
+def fake_analyze(user: str, now, has_location: bool, memory=None) -> dict:
     text = user.strip()
     out = {"intent": "course", "intent_reason": "코스 요청으로 봄 (가짜 분석)", "area": None,
            "use_location": False, "return_place": None, "return_time": None, "duration_min": None,
            "count_min": None, "count_max": None, "count_exact": False, "kinds": [], "indoor_only": False,
-           "include_meal": False, "meal_keyword": None, "budget_krw": None, "budget_jpy": None}
+           "include_meal": False, "meal_keyword": None, "budget_krw": None, "budget_jpy": None,
+           "follow_up": False, "extend_min": None}
+    out["follow_up"] = bool(memory) and bool(re.search(r"같은 조건|그대로|대신|바꿔|더 있을|만\s", text))
+    if m := re.search(r"(\d+)\s*분\s*더", text):
+        out["extend_min"] = int(m.group(1))
     if re.search(r"안녕|고마워|감사", text):
         return {**out, "intent": "chitchat", "intent_reason": "인사 · 감사 표현 (가짜 분석)"}
     if re.search(r"어떻게 써|사용법|뭘 할 수", text):
@@ -28,10 +32,10 @@ def fake_analyze(user: str, now, has_location: bool) -> dict:
         return {**out, "intent": "rate", "intent_reason": "환율 질문 (가짜 분석)"}
 
     out["area"] = next((a for a in AREAS if a in text and not text.split(a, 1)[1].startswith("역")), None)
-    out["use_location"] = bool(re.search(r"여기|지금 위치|현재 위치|근처", text))
+    out["use_location"] = bool(re.search(r"지금 위치|현재 위치|근처", text))
     if m := re.search(r"(\S+역)", text):
         out["return_place"] = m.group(1)
-    if m := re.search(r"(\d{1,2})시(?:\s*(\d{1,2})분)?\s*까지", text):
+    if m := re.search(r"(\d{1,2})시(?:\s*(\d{1,2})분)?\s*(까지|로)", text):
         h, mi = int(m.group(1)), int(m.group(2) or 0)
         out["return_time"] = f"{h:02d}:{mi:02d}"
     if m := re.search(r"(\d+)\s*시간", text):

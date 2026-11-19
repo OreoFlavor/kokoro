@@ -118,8 +118,9 @@ def simulate(order, *, now_min, deadline_min, origin, return_label, walks, slots
         return None, {"place_id": prev, "kind": "no_route", "detail": "복귀 도보 경로를 계산하지 못함"}
     back = t + w_back
     if back > deadline_min:
-        longest = max(order, key=lambda p: stays[p["place_id"]])     # 복귀 초과는 체류가 가장 긴 곳 탓으로 센다
-        return None, {"place_id": longest["place_id"], "kind": "return_late",
+        # 복귀 초과는 체류가 가장 긴 곳 탓으로 센다 (들를 곳이 없으면 복귀 자체가 늦음)
+        blame = max(order, key=lambda p: stays[p["place_id"]])["place_id"] if order else "(복귀)"
+        return None, {"place_id": blame, "kind": "return_late",
                       "detail": f"복귀 예상 {min_to_hm(back)} > 복귀 시각 {min_to_hm(deadline_min)}"}
     return {"stops": stops, "walk_back": w_back, "return_arrive": back,
             "total_walk": total_walk + w_back}, None
@@ -143,15 +144,16 @@ def latest_departures(course, deadline_min):
 def judge(*, places, walks, slots, now_min, deadline_min, origin, return_label,
           counts, stay_override=None):
     """후보를 걸러내고, 가능한 순서를 모두 계산해 가장 좋은 코스를 고른다.
-    counts: 시도할 곳 수 (큰 수부터. 예: 범위 "2~3곳" → [3, 2], "꼭 세 곳" → [3])
+    counts: 시도할 곳 수 (큰 수부터. 예: 범위 "2~3곳" → [3, 2], "꼭 세 곳" → [3]).
+            0 은 '들르지 않고 바로 복귀' — "여기 30분 더" 뒤 남은 장소를 모두 빼야 하는지 볼 때만 쓴다
     고르는 기준: 곳 수가 많은 것 → 총 도보 시간이 짧은 것"""
     usable, excluded = filter_candidates(places, now_min)
     pool, reserve = usable[:JUDGE_POOL], usable[JUDGE_POOL:]
     stays = {p["place_id"]: (stay_override or stay_min(p.get("types"))) for p in usable}
 
-    failures, kinds, tried = {}, set(), 0
+    failures, kinds, tried, why = {}, set(), 0, {}
     for k in counts:
-        if k > len(pool) or k < 1:
+        if k > len(pool) or k < 0:
             continue
         best = None
         for order in permutations(pool, k):
@@ -161,6 +163,7 @@ def judge(*, places, walks, slots, now_min, deadline_min, origin, return_label,
             if fail:
                 failures[fail["place_id"]] = failures.get(fail["place_id"], 0) + 1
                 kinds.add(fail["kind"])
+                why.setdefault(fail["place_id"], fail["detail"])
                 continue
             if best is None or course["total_walk"] < best["total_walk"]:
                 best = course
@@ -168,7 +171,11 @@ def judge(*, places, walks, slots, now_min, deadline_min, origin, return_label,
             latest = latest_departures(best, deadline_min)
             for s, ld in zip(best["stops"], latest):
                 s["latest_depart"] = ld
-            return {"feasible": True, "count": k, "course": _fmt_course(best),
+            used = {s["place_id"] for s in best["stops"]}
+            dropped = [{"place_id": p["place_id"], "name": p.get("name"),        # 판단했지만 코스에 못 넣은 후보 (F3011 제외 사유)
+                        "reason": "코스에 넣으면 조건을 못 지킴" + (f" — {why[p['place_id']]}" if p["place_id"] in why else "")}
+                       for p in pool if p["place_id"] not in used]
+            return {"feasible": True, "count": k, "course": _fmt_course(best), "dropped": dropped,
                     "excluded": excluded, "pool": [p["place_id"] for p in pool],
                     "reserve": [p["place_id"] for p in reserve], "tried_orders": tried,
                     "failures": failures, "fail_kinds": sorted(kinds)}
@@ -177,7 +184,7 @@ def judge(*, places, walks, slots, now_min, deadline_min, origin, return_label,
             "pool": [p["place_id"] for p in pool], "reserve": [p["place_id"] for p in reserve],
             "tried_orders": tried, "failures": failures, "fail_kinds": sorted(kinds),
             "failure_names": {names.get(pid, pid): n for pid, n in failures.items()},
-            "short_of_candidates": not any(1 <= k <= len(pool) for k in counts)}
+            "short_of_candidates": not any(0 <= k <= len(pool) for k in counts)}
 
 
 def _fmt_course(c):
