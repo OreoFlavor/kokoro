@@ -64,7 +64,7 @@
 | 실패 | 빈 place_id · 날짜 형식 → `BAD_ARGUMENT` / 없는 place_id(HTTP 400) → `NOT_FOUND` |
 | 판단 규칙 | 자정을 넘기면 `"18:30"~"25:00"`처럼 24를 더함. 24시간 영업은 `00:00~24:00`. **영업시간 정보가 없으면 `open_hours: None`, `closed_that_day: None` → 판단하지 않고 제외** |
 
-### 2-3. `get_walking_times` — 보조 정보: 도보 시간 (F3004)
+### 2-3. `get_walking_times` — 판단용 보조 Tool: 도보 시간 (F3008)
 | 항목 | 내용 |
 |---|---|
 | 외부 API | Google Routes API Route Matrix (`travelMode: WALK`) · **Essentials 등급**(월 10,000회 무료, 요소 1개당 1회) |
@@ -75,7 +75,7 @@
 | 비고 | **일본은 대중교통 경로가 나오지 않음**(TRANSIT 확인: `ZERO_RESULTS` 또는 도보만). 도보 시간만 다룸 |
 | 🔧 변경 예정 | 현재 위치 · 복귀 지점을 **좌표**로도 받기 (Route Matrix는 좌표 waypoint 지원) |
 
-### 2-4. `search_restaurants` — 후보 보충 · 보조 정보: 식당 (F3002 · F3004)
+### 2-4. `search_restaurants` — 보조 정보 검색: 식당 (F3004)
 | 항목 | 내용 |
 |---|---|
 | 외부 API | HotPepper グルメ API (`format=json`) |
@@ -86,6 +86,7 @@
 | 실패 | 좌표 없음 · 반경 값 오류 → `BAD_ARGUMENT` / 본문 오류 2000 → `INVALID_KEY`, 3000 → `BAD_ARGUMENT` / 결과 없음 → `NO_DATA` |
 | 비고 | **오류도 HTTP 200** → 본문 `results.error` 확인. `open_text`는 자유 형식(「火: 11:00～21:00水、木…」, 「翌0:00」)이라 판단 단계 파서가 해석. 해석 못 하면 판단 불가. `close_text`에 광고 문구가 섞일 수 있음 |
 | 이용 조건 | 크레딧 표시 필수, **캐시 24시간 안에 갱신**, 제3자 DB 복제 금지 |
+| F3004 대응 | 후보(Google Places)와 **다른 출처**. 사용자 확인용 `name` · `address` · `url` 반환. 결과 없음은 `NO_DATA`. HotPepper 가게를 Google 장소와 임의로 같은 곳으로 묶지 않음(Google 평점 등을 붙이지 않음) |
 
 ### 2-5. `get_weather` — 판단 · 재계획용 날씨
 | 항목 | 내용 |

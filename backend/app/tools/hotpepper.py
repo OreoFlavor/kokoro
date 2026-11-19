@@ -1,0 +1,54 @@
+"""HotPepper グルメ — 주변 식당 (F3004 보조 정보 검색)
+
+후보(Google Places)와 출처가 다르다. 사용자 확인용 이름 · 주소 · 링크를 돌려준다.
+이용 조건: 크레딧 표시 필수, 캐시 24시간 안에 갱신, 제3자 DB 복제 금지.
+"""
+import requests
+
+from .. import config
+from .base import fail, ok
+
+HOTPEPPER_URL = "http://webservice.recruit.co.jp/hotpepper/gourmet/v1/"
+RANGE_CODE = {300: 1, 500: 2, 1000: 3, 2000: 4, 3000: 5}     # 반경(m) → HotPepper range 값
+
+
+def search_restaurants(lat: float, lng: float, keyword: str | None = None, radius_m: int = 1000):
+    if lat is None or lng is None:
+        return fail("BAD_ARGUMENT", "lat, lng는 필수입니다. (search_spots가 준 좌표나 현재 위치를 넘긴다)")
+    if radius_m not in RANGE_CODE:
+        return fail("BAD_ARGUMENT", f"radius_m은 {list(RANGE_CODE)} 중 하나여야 합니다.")
+    key = config.get_key(config.HOTPEPPER_KEY_NAME)
+    if not key:
+        return fail("INVALID_KEY", f"{config.HOTPEPPER_KEY_NAME}가 없습니다.")
+    params = {"key": key, "lat": lat, "lng": lng, "range": RANGE_CODE[radius_m],
+              "count": 20, "format": "json"}
+    if keyword:
+        params["keyword"] = keyword
+    try:
+        res = requests.get(HOTPEPPER_URL, params=params, timeout=config.TOOL_TIMEOUT_SEC)
+        res.raise_for_status()
+        results = res.json().get("results", {})
+    except (requests.RequestException, ValueError):   # 오류 원문에는 키가 든 주소가 섞인다
+        return fail("UPSTREAM_ERROR", "HotPepper API를 부르지 못했습니다.")
+
+    errors = results.get("error")                     # 오류여도 HTTP 200 — 본문으로 판단
+    if errors:
+        first = errors[0] if isinstance(errors, list) else errors
+        code = int(first.get("code", 1000))
+        if code == 2000:
+            return fail("INVALID_KEY", "HotPepper 키가 틀렸습니다.")
+        if code == 3000:
+            return fail("BAD_ARGUMENT", "HotPepper 요청 파라미터가 잘못되었습니다.")
+        return fail("UPSTREAM_ERROR", "HotPepper 서버 오류입니다.")
+
+    shops = results.get("shop", [])
+    if not shops:
+        return fail("NO_DATA", "주변에 조건에 맞는 식당이 없습니다.")
+    return ok({"shops": [{                            # 판단에 쓸 값만
+        "id": s.get("id"), "name": s.get("name"), "genre": (s.get("genre") or {}).get("name"),
+        "open_text": s.get("open") or None,           # 자유 형식 문자열 — 판단 단계에서 파싱
+        "close_text": s.get("close") or None,
+        "budget_text": (s.get("budget") or {}).get("average") or None,
+        "address": s.get("address"), "lat": s.get("lat"), "lng": s.get("lng"),
+        "url": (s.get("urls") or {}).get("pc"),
+    } for s in shops], "total_available": results.get("results_available")})
