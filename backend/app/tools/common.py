@@ -27,6 +27,39 @@ def area_coord(area):
     return AREAS[area], None
 
 
+COORD_SCHEMA = {"type": "number", "description": "사용자 기기가 준 현재 위치 좌표만 넘긴다. 지어내지 않는다."}
+
+
+def check_coord(lat, lng):
+    """좌표 → (좌표, 실패). 둘 다 있어야 하고 범위 안이어야 한다."""
+    if lat is None or lng is None:
+        return None, fail("BAD_ARGUMENT", "lat, lng는 함께 넘겨야 합니다.")
+    try:
+        lat, lng = float(lat), float(lng)
+    except (TypeError, ValueError):
+        return None, fail("BAD_ARGUMENT", "lat, lng는 숫자여야 합니다.")
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        return None, fail("BAD_ARGUMENT", "lat, lng 범위가 잘못되었습니다.")
+    return (lat, lng), None
+
+
+def resolve_center(area=None, lat=None, lng=None):
+    """검색 중심 정하기 → (좌표, 기준, 실패). 좌표가 있으면 좌표가 우선, 없으면 지역 표의 중심 좌표.
+    기준(by)은 "coords" 또는 "area" — 지역 이름을 중심 좌표로 바꾼 것이면 결과에 밝힌다 (F3002)."""
+    if lat is not None or lng is not None:
+        coord, err = check_coord(lat, lng)
+        return coord, "coords", err
+    coord, err = area_coord(area)
+    return coord, "area", err
+
+
+def basis_note(area, coord, by):
+    """요청(지역 이름)과 실제 조회 기준(중심 좌표)이 다를 때 밝히는 문구. 좌표로 조회했으면 None."""
+    if by != "area":
+        return None
+    return f"'{area}'는 미리 정한 중심 좌표({coord[0]:.4f}, {coord[1]:.4f})를 기준으로 조회했습니다."
+
+
 def parse_date(s, name):
     """YYYY-MM-DD → (date, 실패)"""
     try:

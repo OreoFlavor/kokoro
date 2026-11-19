@@ -48,6 +48,10 @@ def search_restaurants(lat: float, lng: float, keyword: str | None = None, radiu
         "id": s.get("id"), "name": s.get("name"), "genre": (s.get("genre") or {}).get("name"),
         "open_text": s.get("open") or None,           # 자유 형식 문자열 — 판단 단계에서 파싱
         "close_text": s.get("close") or None,
+        # 예산 판단은 정해진 17단계 구간(code · name, 예: B002 "2001～3000円")으로 한다.
+        # average 는 "ランチ…/ディナー…" 같은 자유 형식이라 화면 표시용으로만 쓴다.
+        "budget_code": (s.get("budget") or {}).get("code") or None,
+        "budget_name": (s.get("budget") or {}).get("name") or None,
         "budget_text": (s.get("budget") or {}).get("average") or None,
         "address": s.get("address"), "lat": s.get("lat"), "lng": s.get("lng"),
         "url": (s.get("urls") or {}).get("pc"),

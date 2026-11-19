@@ -1,22 +1,61 @@
-"""Google Routes — 장소 사이 도보 시간 (F3008 판단용 보조 Tool)
+"""Google Routes — 지점 사이 도보 시간 (F3008 판단용 보조 Tool)
 
 Route Matrix (WALK). 재계획 때 다시 부르지 않도록 모든 쌍을 한 번에 받는다.
+지점은 place_id 와, 현재 위치 · 복귀 지점 좌표를 함께 받는다.
 """
 from .base import fail, ok
+from .common import check_coord
 from .places import _google
 
 ROUTE_MATRIX_URL = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix"
+MAX_POINTS = 10           # 도보 일정이므로 지점(현재 위치 · 복귀 지점 포함)은 최대 10곳
 
 
-def get_walking_times(place_ids: list):
-    if not place_ids or len(place_ids) < 2:
-        return fail("BAD_ARGUMENT", "place_ids는 2개 이상이어야 합니다.")
-    if len(place_ids) > 10:
-        return fail("BAD_ARGUMENT", "도보 일정이므로 장소는 최대 10곳까지입니다.")
-    wp = [{"waypoint": {"placeId": pid}} for pid in place_ids]
+def _point(value, label):
+    """지점 하나 → (이름표, waypoint, 실패). 문자열은 place_id, {"lat","lng"} 는 좌표."""
+    if isinstance(value, str) and value:
+        return value, {"waypoint": {"placeId": value}}, None
+    if isinstance(value, dict):
+        coord, err = check_coord(value.get("lat"), value.get("lng"))
+        if err:
+            return None, None, fail("BAD_ARGUMENT", f"{label}: {err['error']['message']}")
+        return label, {"waypoint": {"location": {"latLng": {"latitude": coord[0], "longitude": coord[1]}}}}, None
+    return None, None, fail("BAD_ARGUMENT", f"{label}은 place_id 문자열이나 {{lat, lng}} 이어야 합니다.")
+
+
+def get_walking_times(place_ids: list | None = None, origin=None, return_point=None):
+    place_ids = list(place_ids or [])
+    labels, waypoints = [], []
+    if origin is not None:                        # 현재 위치 (이름표 "origin")
+        label, wp, err = _point(origin, "origin")
+        if err:
+            return err
+        labels.append(label)
+        waypoints.append(wp)
+    for pid in place_ids:
+        label, wp, err = _point(pid, "place_id")
+        if err:
+            return err
+        labels.append(label)
+        waypoints.append(wp)
+    return_is_origin = return_point is not None and return_point == origin
+    if return_point is not None and not return_is_origin:   # 복귀 지점 (이름표 "return")
+        label, wp, err = _point(return_point, "return")
+        if err:
+            return err
+        labels.append(label)
+        waypoints.append(wp)
+
+    if len(waypoints) < 2:
+        return fail("BAD_ARGUMENT", "지점(place_ids · origin · return_point)은 합쳐서 2곳 이상이어야 합니다.")
+    if len(waypoints) > MAX_POINTS:
+        return fail("BAD_ARGUMENT", f"도보 일정이므로 지점은 최대 {MAX_POINTS}곳까지입니다.")
+    if len(set(labels)) != len(labels):
+        return fail("BAD_ARGUMENT", "같은 지점이 두 번 들어 있습니다.")
+
     body, err = _google("POST", ROUTE_MATRIX_URL,
                         "originIndex,destinationIndex,duration,distanceMeters,condition",
-                        {"origins": wp, "destinations": wp, "travelMode": "WALK"})
+                        {"origins": waypoints, "destinations": waypoints, "travelMode": "WALK"})
     if err:
         return err
     pairs = []
@@ -26,10 +65,12 @@ def get_walking_times(place_ids: list):
             continue
         exists = el.get("condition") == "ROUTE_EXISTS"
         sec = int(str(el.get("duration", "0s")).rstrip("s") or 0) if exists else None
-        pairs.append({"from": place_ids[i], "to": place_ids[j],
+        pairs.append({"from": labels[i], "to": labels[j],
                       "walk_min": round(sec / 60) if sec is not None else None,   # 경로 없으면 None
                       "distance_m": el.get("distanceMeters") if exists else None})
     if not pairs:
         return fail("NO_DATA", "도보 경로를 계산하지 못했습니다.")
     return ok({"mode": "WALK", "pairs": pairs,
+               "points": labels,                    # 계산한 지점 이름표 (place_id · "origin" · "return")
+               "return_is_origin": return_is_origin,   # 복귀 지점이 현재 위치와 같으면 "origin" 으로 계산
                "note": "도보 시간만 포함합니다. 전철 · 버스 시간은 Google API가 일본에서 제공하지 않습니다."})

@@ -5,13 +5,14 @@ import requests
 
 from .. import config
 from .base import fail, ok
-from .common import JST, area_coord, parse_date
+from .common import JST, parse_date, resolve_center
 
 WEATHER_URL = "https://api.openweathermap.org/data/2.5/forecast"
 
 
-def get_weather(area: str, target_date: str):
-    coord, err = area_coord(area)
+def get_weather(area: str | None = None, target_date: str | None = None,
+                lat: float | None = None, lng: float | None = None):
+    coord, by, err = resolve_center(area, lat, lng)     # 좌표가 있으면 좌표, 없으면 지역 표의 중심
     if err:
         return err
     day, err = parse_date(target_date, "target_date")
@@ -48,6 +49,7 @@ def get_weather(area: str, target_date: str):
     pops = [it.get("pop") for it in slots if isinstance(it.get("pop"), (int, float))]
     temps = [it["main"]["temp"] for it in slots if isinstance((it.get("main") or {}).get("temp"), (int, float))]
     return ok({"area": area, "date": day.isoformat(),
+               "searched": {"lat": coord[0], "lng": coord[1], "by": by},
                "precip_prob_max": round(max(pops) * 100) if pops else None,   # 0~100 (%). 판단에는 slots 를 쓴다
                "temp_max": max(temps) if temps else None,
                "temp_min": min(temps) if temps else None,

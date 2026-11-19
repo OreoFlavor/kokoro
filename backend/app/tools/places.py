@@ -8,7 +8,7 @@ import requests
 
 from .. import config
 from .base import fail, ok
-from .common import area_coord, parse_date
+from .common import basis_note, parse_date, resolve_center
 
 PLACES_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText"
 PLACES_DETAIL_URL = "https://places.googleapis.com/v1/places/{place_id}"
@@ -65,8 +65,9 @@ def _rect(center, radius_km):
                           "high": {"latitude": center[0] + dlat, "longitude": center[1] + dlng}}}
 
 
-def search_spots(area: str, query: str = "관광 명소", radius_km: float = 1.0, indoor_only: bool = False):
-    coord, err = area_coord(area)
+def search_spots(area: str | None = None, query: str = "관광 명소", radius_km: float = 1.0,
+                 indoor_only: bool = False, lat: float | None = None, lng: float | None = None):
+    coord, by, err = resolve_center(area, lat, lng)     # 좌표가 있으면 좌표, 없으면 지역 표의 중심
     if err:
         return err
     if not query:
@@ -89,9 +90,14 @@ def search_spots(area: str, query: str = "관광 명소", radius_km: float = 1.0
         spots.append({"place_id": pl.get("id"), "name": (pl.get("displayName") or {}).get("text"),
                       "lat": loc.get("latitude"), "lng": loc.get("longitude"),
                       "types": types, "indoor": indoor, "address": pl.get("formattedAddress")})
+    where = area if by == "area" else f"({coord[0]:.4f}, {coord[1]:.4f})"
     if not spots:
-        return fail("NO_DATA", f"{area} 반경 {radius_km}km에 '{query}' 결과가 없습니다.")
-    return ok({"area": area, "query": query, "spots": spots})
+        return fail("NO_DATA", f"{where} 반경 {radius_km}km에 '{query}' 결과가 없습니다.")
+    return ok({"area": area, "query": query,
+               # 실제로 조회한 기준 (F3002) — 반경 기본값 적용 여부와 지역 → 좌표 변환을 그대로 보여 준다
+               "searched": {"lat": coord[0], "lng": coord[1], "radius_km": radius_km, "by": by},
+               "basis_note": basis_note(area, coord, by),
+               "spots": spots})
 
 
 # ── F3003 관광지 상세 — Place Details (영업시간은 Enterprise 등급: 코스에 넣을 후보만 부른다) ──
