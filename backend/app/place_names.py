@@ -1,0 +1,30 @@
+"""계획 상세에 보여 줄 장소 이름을 다시 조회한다 (NF3007)
+
+Google 장소 이름과 HotPepper 가게 정보는 저장하면 안 되므로, 계획에는 id 만 두고 상세를 볼 때 이름만 받는다.
+목록 화면에서는 부르지 않는다 (할당량 절약 — 목록은 제목 · 날짜 · 시각만 보여 준다).
+조회가 실패해도 계획은 그대로 보여 주고, 이름 칸만 비운 채 안내를 붙인다.
+"""
+from .tools.hotpepper import get_shop_names
+from .tools.places import get_place_name
+
+
+def attach_names(plan: dict) -> dict:
+    items = plan.get("items") or []
+    failed = 0
+    names: dict[str, str | None] = {}
+    for pid in dict.fromkeys(it["place_id"] for it in items if it["source"] == "google"):
+        out = get_place_name(pid)
+        names[pid] = out["data"]["name"] if out["ok"] else None
+        failed += not out["ok"]
+    shop_ids = [it["place_id"] for it in items if it["source"] == "hotpepper"]
+    if shop_ids:
+        out = get_shop_names(shop_ids)
+        if out["ok"]:
+            names.update({i: out["data"]["names"].get(i) for i in shop_ids})
+            failed += sum(1 for i in set(shop_ids) if not out["data"]["names"].get(i))
+        else:
+            failed += len(set(shop_ids))
+    plan = {**plan, "items": [{**it, "name": names.get(it["place_id"])} for it in items]}
+    if failed:
+        plan["names_warning"] = f"장소 {failed}곳의 이름을 불러오지 못했습니다. 계획 내용은 그대로입니다."
+    return plan

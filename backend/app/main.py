@@ -1,4 +1,4 @@
-"""6 · 7단계 — 라우터를 붙이고, 화면(index.html)이 부를 수 있게 CORS 를 연다
+"""FastAPI 앱 — 라우터를 붙이고, 화면(index.html)이 부를 수 있게 CORS 를 연다 (대화 · 로그 API 는 8단계)
 
 실행 (backend 폴더에서, app 폴더 바깥):
     cd backend
@@ -13,8 +13,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import config
 from .api import plans
+from .db import init_db
 
-app = FastAPI(title="Movie Planner")
+app = FastAPI(title="Japan Walk Planner")
+init_db()                      # SQLite 테이블 준비 (backend/planner.db, .env 의 DB_PATH 로 바꿀 수 있음)
 
 app.add_middleware(
     CORSMiddleware,

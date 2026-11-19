@@ -1,4 +1,7 @@
-"""SQLite 연결 · 테이블 생성 — 6단계에서 events 를 먼저 만들고, 7단계에서 plans · plan_items 를 더한다
+"""SQLite 연결 · 테이블 생성 — 6단계 events(실행 로그), 7단계 plans · plan_items(계획)
+
+plans · plan_items — 계획 (F3015 · F3016)
+    장소는 place_id(Google) · 가게 id(HotPepper)만 저장한다. 이름 · 주소는 저장하지 않는다 (NF3007 이용 조건)
 
 연결은 호출마다 새로 연다. FastAPI 의 sync 엔드포인트는 스레드풀에서 돌기 때문에
 연결 하나를 스레드끼리 나눠 쓰지 않는다 (sqlite3 의 check_same_thread 문제를 피한다).
@@ -32,6 +35,29 @@ BEFORE UPDATE ON events
 BEGIN
     SELECT RAISE(ABORT, '실행 로그는 수정할 수 없습니다');
 END;
+
+CREATE TABLE IF NOT EXISTS plans (
+    plan_id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    title             TEXT NOT NULL,
+    plan_date         TEXT NOT NULL,          -- YYYY-MM-DD
+    start_time        TEXT NOT NULL,          -- HH:MM
+    end_time          TEXT NOT NULL,          -- HH:MM (복귀 시각)
+    area              TEXT,
+    source_session_id TEXT,
+    created_at        TEXT NOT NULL,
+    updated_at        TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_plans_date ON plans(plan_date, start_time);
+CREATE TABLE IF NOT EXISTS plan_items (
+    plan_id  INTEGER NOT NULL REFERENCES plans(plan_id) ON DELETE CASCADE,
+    seq      INTEGER NOT NULL,
+    place_id TEXT    NOT NULL,                -- Google place_id 또는 HotPepper 가게 id. 이름 · 주소는 저장하지 않는다 (NF3007)
+    source   TEXT    NOT NULL DEFAULT 'google',
+    kind     TEXT    NOT NULL DEFAULT 'spot',
+    arrive   TEXT    NOT NULL,
+    depart   TEXT    NOT NULL,
+    PRIMARY KEY (plan_id, seq)
+);
 """
 
 @contextmanager
@@ -41,6 +67,7 @@ def connect(path: str | None = None):
     path = path or config.DB_PATH
     with closing(sqlite3.connect(path, timeout=5)) as con:
         con.row_factory = sqlite3.Row
+        con.execute("PRAGMA foreign_keys = ON")       # 계획을 지우면 plan_items 도 함께 지운다
         con.executescript(SCHEMA)
         with con:
             yield con

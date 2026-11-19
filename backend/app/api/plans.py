@@ -1,40 +1,52 @@
-"""관람 계획 라우터
+"""코스 계획 라우터 (F3015 · F3016)
 
 prefix 덕분에 경로 앞부분(/api/plans)을 한 번만 적는다.
-5단계 step5_crud.py 의 함수를 그대로 옮기고 @app → @router 로 바꿨다.
+1일차 라우터 모양을 그대로 두고, 저장소만 메모리 → SQLite(store.py)로 바꿨다.
+    POST   /api/plans              저장 + 같은 날짜 시간이 겹치는 계획(overlaps)
+    GET    /api/plans              목록 (핵심 값 · 생성 일시. 장소 이름은 부르지 않는다)
+    GET    /api/plans/{id}         상세. ?names=true 면 장소 이름을 다시 조회해 붙인다 (NF3007: 이름은 저장하지 않음)
+    PUT    /api/plans/{id}         수정 + overlaps
+    DELETE /api/plans/{id}         삭제 → 204
 """
 from fastapi import APIRouter, HTTPException
 
-from ..schemas import PlanIn, PlanOut
-from ..store import PLANS
+from .. import store
+from ..place_names import attach_names
+from ..schemas import PlanBrief, PlanIn, PlanOut, PlanSaved
 
 router = APIRouter(prefix="/api/plans", tags=["plans"])
-NOT_FOUND = "그런 관람 계획이 없습니다."
+NOT_FOUND = "그런 코스 계획이 없습니다."
 
-@router.post("", response_model=PlanOut, status_code=201)
+
+@router.post("", response_model=PlanSaved, status_code=201)
 def create_plan(plan: PlanIn):
-    plan_id = max(PLANS, default=0) + 1
-    PLANS[plan_id] = {"plan_id": plan_id, **plan.model_dump()}
-    return PLANS[plan_id]
+    saved, overlaps = store.create_plan(plan.model_dump())
+    return {**saved, "overlaps": overlaps}
 
-@router.get("", response_model=list[PlanOut])    # 실제 주소는 /api/plans
+
+@router.get("", response_model=list[PlanBrief])    # 실제 주소는 /api/plans
 def list_plans():
-    return list(PLANS.values())
+    return store.list_plans()
+
 
 @router.get("/{plan_id}", response_model=PlanOut)
-def get_plan(plan_id: int):
-    if plan_id not in PLANS:
+def get_plan(plan_id: int, names: bool = False):
+    plan = store.get_plan(plan_id)
+    if plan is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
-    return PLANS[plan_id]
+    return attach_names(plan) if names else plan
 
-@router.put("/{plan_id}", response_model=PlanOut)
+
+@router.put("/{plan_id}", response_model=PlanSaved)
 def update_plan(plan_id: int, plan: PlanIn):
-    if plan_id not in PLANS:
+    out = store.update_plan(plan_id, plan.model_dump())
+    if out is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
-    PLANS[plan_id].update(plan.model_dump())
-    return PLANS[plan_id]
+    saved, overlaps = out
+    return {**saved, "overlaps": overlaps}
+
 
 @router.delete("/{plan_id}", status_code=204)
 def delete_plan(plan_id: int):
-    if PLANS.pop(plan_id, None) is None:
+    if not store.delete_plan(plan_id):
         raise HTTPException(status_code=404, detail=NOT_FOUND)

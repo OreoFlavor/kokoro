@@ -139,3 +139,14 @@ def get_spot_detail(place_id: str, visit_date: str):
                "open_hours": today_hours,
                "closed_that_day": today_hours == [] if today_hours is not None else None,
                "weekday_text": (hours or {}).get("weekdayDescriptions")})
+
+
+# ── 계획 상세 표시용 이름 다시 조회 (Agent Tool 아님 · 레지스트리에 넣지 않는다) ──
+# 이용 조건(NF3007): Google 장소 이름은 저장하지 않는다. 계획에는 place_id 만 두고, 보여 줄 때 이름만 다시 받는다.
+def get_place_name(place_id: str):
+    if not place_id:
+        return fail("BAD_ARGUMENT", "place_id는 필수입니다.")
+    body, err = _google("GET", PLACES_DETAIL_URL.format(place_id=place_id) + "?languageCode=ko", "id,displayName")
+    if err:
+        return err
+    return ok({"place_id": body.get("id", place_id), "name": (body.get("displayName") or {}).get("text")})

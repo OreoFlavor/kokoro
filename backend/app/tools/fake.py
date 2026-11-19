@@ -154,6 +154,11 @@ RANGE_M = {1: 300, 2: 500, 3: 1000, 4: 2000, 5: 3000}
 def _hotpepper(params):
     if params.get("key") != FAKE_KEY:
         return _Response({"results": {"error": [{"code": 2000, "message": "invalid key"}]}})
+    if params.get("id"):                                 # 가게 ID 로 다시 조회 (계획 상세의 이름 표시)
+        ids = set(str(params["id"]).split(","))
+        shops = [{**s, "address": f"(가짜 주소) 오사카 난바 {s['id']}",
+                  "urls": {"pc": f"https://example.com/fake-hotpepper/{s['id']}"}} for s in SHOPS if s["id"] in ids]
+        return _Response({"results": {"results_available": len(shops), "shop": shops}})
     here = (float(params["lat"]), float(params["lng"]))
     limit = RANGE_M.get(int(params.get("range", 3)), 1000)
     kw = params.get("keyword") or ""

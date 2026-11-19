@@ -56,3 +56,24 @@ def search_restaurants(lat: float, lng: float, keyword: str | None = None, radiu
         "address": s.get("address"), "lat": s.get("lat"), "lng": s.get("lng"),
         "url": (s.get("urls") or {}).get("pc"),
     } for s in shops], "total_available": results.get("results_available")})
+
+
+# ── 계획 상세 표시용 가게 이름 다시 조회 (Agent Tool 아님) ──
+# 이용 조건: 가게 정보는 복제 저장 금지 → 계획에는 가게 id 만 두고, 보여 줄 때 다시 받는다. (한 번에 최대 20개)
+def get_shop_names(shop_ids: list[str]):
+    ids = [i for i in dict.fromkeys(shop_ids or []) if i][:20]
+    if not ids:
+        return ok({"names": {}})
+    key = config.get_key(config.HOTPEPPER_KEY_NAME)
+    if not key:
+        return fail("INVALID_KEY", f"{config.HOTPEPPER_KEY_NAME}가 없습니다.")
+    try:
+        res = requests.get(HOTPEPPER_URL, params={"key": key, "id": ",".join(ids), "count": len(ids), "format": "json"},
+                           timeout=config.TOOL_TIMEOUT_SEC)
+        res.raise_for_status()
+        results = res.json().get("results", {})
+    except (requests.RequestException, ValueError):
+        return fail("UPSTREAM_ERROR", "HotPepper API를 부르지 못했습니다.")
+    if results.get("error"):
+        return fail("UPSTREAM_ERROR", "HotPepper에서 가게 이름을 받지 못했습니다.")
+    return ok({"names": {s.get("id"): s.get("name") for s in results.get("shop", [])}})

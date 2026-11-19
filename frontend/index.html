@@ -1,15 +1,15 @@
 <!doctype html>
-<!-- 7단계 — 화면에서 API 부르기
+<!-- 1일차 예제 화면 — 7단계에서 코스 계획 필드로만 바꿈 (계획 관리 화면은 9단계)
      서버: cd backend  → uvicorn app.main:app --reload    (터미널 1)
      화면: cd frontend → python -m http.server 5500       (터미널 2)  →  http://localhost:5500
      /docs 에서 계획을 두어 건 저장한 뒤 이 화면을 새로고침하면 목록이 보인다 -->
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
-    <title>Movie Planner</title>
+    <title>Japan Walk Planner</title>
   </head>
   <body>
-    <h1>관람 계획</h1>
+    <h1>코스 계획</h1>
     <ul id="list"></ul>
     <script>
       async function loadPlans() {
@@ -18,7 +18,7 @@
         document.querySelector("#list").innerHTML = plans
           .map(
             (p) =>
-              `<li>${p.watch_date} ${p.start_time ?? ""} ${p.movie_nm}</li>`,
+              `<li>${p.plan_date} ${p.start_time}~${p.end_time} ${p.title} (${p.item_count}곳)</li>`,
           )
           .join("");
       }
