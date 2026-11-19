@@ -11,3 +11,7 @@ venv/
 __pycache__/
 *.pyc
 AI코어프로젝트_3회차_요구사항정의서.pdf
+
+# SQLite database (local data)
+*.db
+*.db-journal

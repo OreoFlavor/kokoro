@@ -49,6 +49,10 @@ WORKER_MAX_RETRY = _int("WORKER_MAX_RETRY", 2)     # 심화 F3021 Worker 재시�
 TOOL_CACHE_TTL_SEC = _int("TOOL_CACHE_TTL_SEC", 3600)   # 응답 캐시 유효 시간. 0이면 끔 (HotPepper 이용 조건: 24시간 안에 갱신)
 TOOL_TIMEOUT_SEC = _int("TOOL_TIMEOUT_SEC", 15)    # 외부 API 한 번의 대기 시간 (1일차 tools.py 의 Google 15초 · 그 밖 10초 중 긴 쪽)
 
+# ── 저장소 (SQLite) ─────────────────────────────────────────
+# 기본은 backend/planner.db. 시험은 임시 파일을 따로 쓴다.
+DB_PATH = os.getenv("DB_PATH", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "planner.db"))
+
 # ── 서버 ────────────────────────────────────────────────────
 CORS_ORIGINS = ["http://localhost:5500", "http://127.0.0.1:5500"]   # frontend 를 띄우는 주소
 

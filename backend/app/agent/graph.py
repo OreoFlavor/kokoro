@@ -21,6 +21,7 @@ from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, START, StateGraph
 
 from .. import config
+from ..events import session_scope
 from .judge import judge as judge_fn_default
 from .memory import MEMORY
 from .nodes import NO_TOOL_INTENTS, make_nodes
@@ -39,9 +40,14 @@ def make_graph(llm_analyze, llm_answer, emit=_noop, judge_fn=judge_fn_default):
         def run(s):
             emit("step.enter", step=name)
             t0 = time.perf_counter()
-            out = fn(s)
+            try:
+                out = fn(s)
+            except Exception as e:                # 노드가 실패해도 종료 이벤트는 남기고 올려 보낸다
+                emit("step.exit", step=name, duration_ms=round((time.perf_counter() - t0) * 1000),
+                     ok=False, error_type=type(e).__name__)
+                raise
             extra = {"intent": out.get("intent"), "reason": out.get("intent_reason")} if name == "analyze" else {}
-            emit("step.exit", step=name, duration_ms=round((time.perf_counter() - t0) * 1000), **extra)
+            emit("step.exit", step=name, duration_ms=round((time.perf_counter() - t0) * 1000), ok=True, **extra)
             return out
         return run
 
@@ -65,21 +71,27 @@ def make_graph(llm_analyze, llm_answer, emit=_noop, judge_fn=judge_fn_default):
     return g.compile()
 
 
-def run_agent(app, user, *, now=None, location=None, session_id=None, memory_store=MEMORY):
+def run_agent(app, user, *, now=None, location=None, session_id=None, memory_store=MEMORY, emit=_noop):
     """그래프 한 번 실행. recursion_limit 을 넘거나 예외가 나도 서비스가 죽지 않게 안내 문장으로 바꾼다 (NF3003 · NF3004).
-    같은 session_id 면 이전 요약(Memory)을 넘기고, 끝나면 새 요약만 저장한다 (F3010). memory_store=None 이면 기억하지 않는다."""
+    같은 session_id 면 이전 요약(Memory)을 넘기고, 끝나면 새 요약만 저장한다 (F3010). memory_store=None 이면 기억하지 않는다.
+    session_scope(sid) 안에서 돌리므로 BUS.emit 이 이 세션 번호를 붙여 발행한다 (F3012).
+    emit 은 session.start · session.end 를 발행할 자리 — 그래프에 넘긴 emit 과 같은 것을 넘긴다."""
     sid = session_id or uuid.uuid4().hex[:8]
     cfg = {"recursion_limit": config.RECURSION_LIMIT}
     prev = memory_store.get(sid) if memory_store else None
-    try:
-        out = app.invoke({"session_id": sid, "user": user, "now": now, "location": location, "memory": prev},
-                         config=cfg)
-        if memory_store:
-            memory_store.save(sid, out.get("memory"))
-        return out
-    except GraphRecursionError:
-        return {"session_id": sid, "stop_reason": "recursion",
-                "answer": "처리 단계가 너무 많아 멈췄습니다(재계획 상한). 조건을 조금 바꿔 다시 요청해 주세요."}
-    except Exception as e:                        # 오류 원문은 화면에 띄우지 않는다 (NF3002)
-        return {"session_id": sid, "stop_reason": "error", "error_type": type(e).__name__,
-                "answer": "요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요."}
+    with session_scope(sid):
+        emit("session.start", user=user, now=now, has_location=bool(location), follow_up=bool(prev))
+        try:
+            out = app.invoke({"session_id": sid, "user": user, "now": now, "location": location, "memory": prev},
+                             config=cfg)
+            if memory_store:
+                memory_store.save(sid, out.get("memory"))
+        except GraphRecursionError:
+            out = {"session_id": sid, "stop_reason": "recursion",
+                   "answer": "처리 단계가 너무 많아 멈췄습니다(재계획 상한). 조건을 조금 바꿔 다시 요청해 주세요."}
+        except Exception as e:                    # 오류 원문은 화면에 띄우지 않는다 (NF3002)
+            out = {"session_id": sid, "stop_reason": "error", "error_type": type(e).__name__,
+                   "answer": "요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요."}
+        emit("session.end", intent=out.get("intent"), stop_reason=out.get("stop_reason"),
+             error_type=out.get("error_type"), answer=str(out.get("answer") or "")[:80])
+    return out
