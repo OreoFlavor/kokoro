@@ -1,0 +1,44 @@
+
+[1] 식당 없는 코스
+   ✅ 식당 · 식사가 없는 응답
+   ✅ jpy_rate 는 null, ECOS 호출 0회 (0)
+
+[2] 저녁 포함 (예산 말 없음 → Agent 는 환율을 부르지 않음)
+   jpy_rate: {'krw_per_jpy': 8.3523, 'used_date': '2026-11-20', 'estimated': False} | ECOS 호출 1 회
+   ✅ 코스에 식사(또는 식당 목록)가 있음
+   ✅ Agent 는 예산 판단을 하지 않았으므로 get_jpy_rate 를 부르지 않음
+   ✅ jpy_rate = {krw_per_jpy, used_date, estimated}, 1엔 = 8.3523원
+   ✅ used_date 는 오늘 또는 앞 영업일, 오늘이 아니면 estimated=true (가짜 ECOS 는 평일만 고시)
+   ✅ 표시용으로 ECOS 1회
+
+[3] 같은 날 다시 물으면 날짜 단위 캐시
+   ✅ 같은 날에는 ECOS 를 다시 부르지 않음 (0회, 추정값이면 1시간 캐시)
+
+[4] 1인 2만원 (Agent 가 예산 판단에 환율을 씀)
+   jpy_rate: {'krw_per_jpy': 8.3523, 'used_date': '2026-11-20', 'estimated': False} | ECOS 호출 1 회
+   ✅ Agent 가 받은 환율을 응답 jpy_rate 에도 실음
+   ✅ 같은 요청에서 표시용으로 다시 부르지 않음 (ECOS 1회)
+   ✅ Agent 가 받은 값이 날짜 캐시에도 들어가 다음 응답은 ECOS 0회
+
+[5] ECOS 키가 틀림 · 예외
+   ✅ 키가 틀려도 대화 응답은 정상, jpy_rate 만 null
+   ✅ 응답에 키 · ECOS 주소가 없음 (NF3002)
+   ✅ 실패는 캐시에 담지 않음 (키를 고치면 바로 다시 조회)
+   ✅ 환율 조회 중 예외가 나도 응답은 정상 (원문 숨김)
+
+[6] 캐시 만료
+   ✅ 날짜가 바뀌면 다시 조회
+   ✅ 추정값도 캐시 시간 안에는 그대로
+   ✅ 추정값은 캐시 시간이 지나면 다시 조회 (오늘 값이 고시됐을 수 있음)
+   ✅ 다른 날짜를 물은 Agent 결과는 오늘 캐시에 넣지 않음
+
+[7] 계획 상세(names=true) · 계획 지도
+   상세: {'krw_per_jpy': 8.3523, 'used_date': '2026-11-20', 'estimated': False} | 지도: {'krw_per_jpy': 8.3523, 'used_date': '2026-11-20', 'estimated': False} | ECOS 호출 1 회
+   ✅ 식당이 있는 계획 → 상세 · 지도에 같은 jpy_rate
+   ✅ 상세 → 지도를 연달아 열어도 ECOS 1회 (날짜 캐시)
+   ✅ 기본 상세(names 없음)에는 환율 없음
+   ✅ 식당이 없는 계획은 환율을 부르지 않음
+   ✅ 환율 실패 → 상세 · 지도는 그대로, jpy_rate 만 null
+   ✅ 응답에 키가 없음 (NF3002)
+
+모든 확인 통과

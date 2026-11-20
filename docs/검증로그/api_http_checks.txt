@@ -1,0 +1,63 @@
+### 실행 로그 목록 (F3014)
+GET /api/logs -> 200
+[{"session_id":"c93766bd9f98","event_count":77,"request_count":2,"first_request":"난바, 18시까지 난바역으로 돌아와야 해. 걸어서 2~3곳","started_at":"2026-11-20T17:33:29.828+09:00","ended_at":"2026-11-20T17:33:56.349+09:00"},{"session_id":"ae416f532d38","event_count":15,"request_count":1,"first_request":"난바, 18시까지 난바역으로 돌아와야 해. 걸어서 2~3곳","started_at":"2026-11-20T17:32:09.898+09:00","ended_at":"2026-11-20T17:32:12.981+09:00"},{"session_id":"2ef7d73ca411","event_count":39,"request_count":1,"first_request":"도톤보리, 20시까지 난바역 복귀, 2~3곳 돌고 저녁도 먹을래","started_at":"2026-11-20T17:31:30.058+09:00","ended_at":"2026-11-20T17:31:41.438+09:00"},{"session_id":"e3e419339595","event_count":50,"request_count":1,"first_request":"난바, 18시까지 난바역 복귀, 박물관 위주로 꼭 세 곳","started_at":"2026-11-20T17:31:01.082+09:00","ended_at":"2026-11-20T17:31:06.335+09:00"},{"session_id":"e969039a64c2","event_count":71,"request_count":1,"first_request":"
+
+### 실행 로그 상세 — R1 세션, 실행 순서대로 (앞부분)
+GET /api/logs/a444269f576d -> 200
+[{"id":30,"seq":1,"ts":"2026-11-20T17:25:23.932+09:00","event":"session.start","payload":{"user":"난바, 18시까지 난바역으로 돌아와야 해. 걸어서 2~3곳","now":"2026-11-21T15:00:00+09:00","has_location":false,"follow_up":false}},{"id":31,"seq":2,"ts":"2026-11-20T17:25:23.946+09:00","event":"step.enter","payload":{"step":"analyze"}},{"id":32,"seq":3,"ts":"2026-11-20T17:25:36.071+09:00","event":"decision","payload":{"kind":"drop_ungrounded","value":["duration_min","use_location"],"reason":"요청 문장에 근거가 없는 조건"}},{"id":33,"seq":4,"ts":"2026-11-20T17:25:36.074+09:00","event":"decision","payload":{"kind":"intent","value":"course","reason":"사용자가 두 시간 동안 돌아오는 코스를 요청함."}},{"id":34,"seq":5,"ts":"2026-11-20T17:25:36.091+09:00","event":"step.exit","payload":{"step":"analyze","duration_ms":12133,"ok":true,"intent":"course","reason":"사용자가 두 시간 동안 돌아오는 코스를 요청함."}},{"id":35,"seq":6,"ts":"2026-11-20T17:25:36.095+09:00","event":
+
+### 실행 로그 수정 시도 — 경로가 없음 (PUT)
+PUT /api/logs/a444269f576d -> 405
+{"detail":"Method Not Allowed"}
+
+### 실행 로그 수정 시도 — 경로가 없음 (PATCH)
+PATCH /api/logs/a444269f576d -> 405
+{"detail":"Method Not Allowed"}
+
+### 실행 로그 삭제 — R5 세션
+DELETE /api/logs/857304dcad3e -> 204
+(본문 없음)
+
+### 삭제 후 다시 조회
+GET /api/logs/857304dcad3e -> 404
+{"detail":"그 세션의 실행 로그가 없습니다."}
+
+### 없는 세션 삭제
+DELETE /api/logs/nosuchsession -> 404
+{"detail":"그 세션의 실행 로그가 없습니다."}
+
+### 계획 목록 (F3015)
+GET /api/plans -> 200
+[{"plan_id":1,"title":"난바 오후 코스","plan_date":"2026-11-21","start_time":"15:00","end_time":"18:30","area":"난바","item_count":3,"created_at":"2026-11-20T17:33:45+09:00","updated_at":"2026-11-20T17:34:13+09:00"}]
+
+### 계획 상세 (저장 값만 — 이름 없음)
+GET /api/plans/1 -> 200
+{"plan_id":1,"title":"난바 오후 코스","plan_date":"2026-11-21","start_time":"15:00","end_time":"18:30","area":"난바","source_session_id":"c93766bd9f98","items":[{"place_id":"ChIJQVW9eXLnAGARn-pUdRl0w4A","source":"google","kind":"spot","arrive":"15:12","depart":"15:42","seq":1,"name":null,"summary":null,"genre":null,"genre_code":null,"budget_code":null,"budget_name":null,"url":null},{"place_id":"ChIJ_fmKgRPnAGARkKWLtCYTu7g","source":"google","kind":"spot","arrive":"15:58","depart":"16:28","seq":2,"name":null,"summary":null,"genre":null,"genre_code":null,"budget_code":null,"budget_name":null,"url":null},{"place_id":"ChIJzTcpYBTnAGAR-QMx9lJUULg","source":"google","kind":"spot","arrive":"16:31","depart":"17:01","seq":3,"name":null,"summary":null,"genre":null,"genre_code":null,"budget_code":null,"budget_name":null,"url":null}],"origin":{"kind":"place","place_id":"ChIJS5Bp-xLnAGARY0sWE2da7Zs","lat":nu
+
+### 계획 상세 ?names=true (이름 다시 조회)
+GET /api/plans/1?names=true -> 200
+{"plan_id":1,"title":"난바 오후 코스","plan_date":"2026-11-21","start_time":"15:00","end_time":"18:30","area":"난바","source_session_id":"c93766bd9f98","items":[{"place_id":"ChIJQVW9eXLnAGARn-pUdRl0w4A","source":"google","kind":"spot","arrive":"15:12","depart":"15:42","seq":1,"name":"난바 야사카 신사","summary":"신사 · 야외","genre":null,"genre_code":null,"budget_code":null,"budget_name":null,"url":null},{"place_id":"ChIJ_fmKgRPnAGARkKWLtCYTu7g","source":"google","kind":"spot","arrive":"15:58","depart":"16:28","seq":2,"name":"도톤보리","summary":"관광 명소 · 야외","genre":null,"genre_code":null,"budget_code":null,"budget_name":null,"url":null},{"place_id":"ChIJzTcpYBTnAGAR-QMx9lJUULg","source":"google","kind":"spot","arrive":"16:31","depart":"17:01","seq":3,"name":"도톤보리 대관람차 에비스 타워","summary":"관람차","genre":null,"genre_code":null,"budget_code":null,"budget_name":null,"url":null}],"origin":{"kind":"place","place_id":"
+
+### 계획 저장 형식 오류 — 복귀가 시작보다 빠름 (422)
+POST /api/plans -> 422
+{"detail":[{"type":"value_error","loc":["body"],"msg":"Value error, end_time(복귀 시각)은 start_time 보다 늦어야 합니다.","input":{"title":"잘못된 계획","plan_date":"2026-11-21","start_time":"18:00","end_time":"17:00","items":[]},"ctx":{"error":{}}}]}
+
+### 없는 계획 조회 (404)
+GET /api/plans/99999 -> 404
+{"detail":"그런 코스 계획이 없습니다."}
+
+### 대화 요청 형식 오류 — 빈 메시지 (422)
+POST /api/chat -> 422
+{"detail":[{"type":"string_too_short","loc":["body","message"],"msg":"String should have at least 1 character","input":"","ctx":{"min_length":1}}]}
+
+### 화면 설정 (GET /api/config)
+GET /api/config -> 200 | maps_browser_key 있음: True 
+
+### OpenAPI 경로 목록
+  POST /api/chat
+  GET, POST /api/plans
+  GET, PUT, DELETE /api/plans/{plan_id}
+  GET /api/plans/{plan_id}/route
+  GET /api/logs
+  GET, DELETE /api/logs/{session_id}
+  GET /api/config

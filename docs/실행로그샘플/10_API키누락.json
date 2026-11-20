@@ -1,0 +1,201 @@
+{
+  "request": {
+    "message": "난바, 18시까지 난바역으로 돌아와야 해. 걸어서 2~3곳",
+    "now": "2026-11-21T15:00:00+09:00"
+  },
+  "note": "response 는 POST /api/chat 응답에서 좌표 · 경로(폴리라인)를 뺀 요약, execution_log 는 GET /api/logs/{session_id} 원문 (로깅 Agent 가 저장한 그대로)",
+  "response": {
+    "session_id": "ae416f532d38",
+    "status": "setup_required",
+    "intent": "course",
+    "answer": "Google 지도(장소 검색) 서비스 연결 설정에 문제가 있어 코스를 확인하지 못했습니다.\n서비스 관리자가 API 키 설정(.env 의 GOOGLE_MAPS_API_KEY)을 확인해야 합니다.\n\n출처: 장소 · 도보 시간 Google Maps / 식당 Powered by ホットペッパーグルメ Webサービス / Weather data © OpenWeather / 환율: 한국은행 ECOS",
+    "course": null,
+    "excluded": [],
+    "shops": [],
+    "replan_points": [],
+    "warnings": [
+      "복귀 지점 '난바역'을(를) 찾지 못해 출발 지점으로 돌아온다고 보고 계산했습니다.",
+      "현재 위치를 받지 못해 '난바' 중심 좌표에서 출발한다고 보고 계산했습니다."
+    ],
+    "tool_errors": [
+      {
+        "tool": "search_spots",
+        "code": "INVALID_KEY",
+        "message": "GOOGLE_MAPS_API_KEY가 없습니다."
+      }
+    ],
+    "setup_hint": "search_spots 호출에 필요한 API 키 설정을 확인해 주세요. (.env 의 키 이름과 사용 설정)",
+    "plan_draft": null,
+    "jpy_rate": null
+  },
+  "execution_log": [
+    {
+      "id": 1165,
+      "seq": 1,
+      "ts": "2026-11-20T17:32:09.898+09:00",
+      "event": "session.start",
+      "payload": {
+        "user": "난바, 18시까지 난바역으로 돌아와야 해. 걸어서 2~3곳",
+        "now": "2026-11-21T15:00:00+09:00",
+        "has_location": false,
+        "follow_up": false
+      }
+    },
+    {
+      "id": 1166,
+      "seq": 2,
+      "ts": "2026-11-20T17:32:09.920+09:00",
+      "event": "step.enter",
+      "payload": {
+        "step": "analyze"
+      }
+    },
+    {
+      "id": 1167,
+      "seq": 3,
+      "ts": "2026-11-20T17:32:12.906+09:00",
+      "event": "decision",
+      "payload": {
+        "kind": "drop_ungrounded",
+        "value": [
+          "duration_min"
+        ],
+        "reason": "요청 문장에 근거가 없는 조건"
+      }
+    },
+    {
+      "id": 1168,
+      "seq": 4,
+      "ts": "2026-11-20T17:32:12.926+09:00",
+      "event": "decision",
+      "payload": {
+        "kind": "intent",
+        "value": "course",
+        "reason": "사용자가 난바에서 18시까지 난바역으로 돌아와야 한다고 명시하며, 걸어서 2~3곳을 방문하고 싶다고 요청함."
+      }
+    },
+    {
+      "id": 1169,
+      "seq": 5,
+      "ts": "2026-11-20T17:32:12.931+09:00",
+      "event": "step.exit",
+      "payload": {
+        "step": "analyze",
+        "duration_ms": 3006,
+        "ok": true,
+        "intent": "course",
+        "reason": "사용자가 난바에서 18시까지 난바역으로 돌아와야 한다고 명시하며, 걸어서 2~3곳을 방문하고 싶다고 요청함."
+      }
+    },
+    {
+      "id": 1170,
+      "seq": 6,
+      "ts": "2026-11-20T17:32:12.937+09:00",
+      "event": "step.enter",
+      "payload": {
+        "step": "plan"
+      }
+    },
+    {
+      "id": 1171,
+      "seq": 7,
+      "ts": "2026-11-20T17:32:12.942+09:00",
+      "event": "step.exit",
+      "payload": {
+        "step": "plan",
+        "duration_ms": 0,
+        "ok": true
+      }
+    },
+    {
+      "id": 1172,
+      "seq": 8,
+      "ts": "2026-11-20T17:32:12.948+09:00",
+      "event": "step.enter",
+      "payload": {
+        "step": "execute"
+      }
+    },
+    {
+      "id": 1173,
+      "seq": 9,
+      "ts": "2026-11-20T17:32:12.952+09:00",
+      "event": "tool.call",
+      "payload": {
+        "tool": "search_spots",
+        "args": {
+          "area": "난바",
+          "query": "난바역",
+          "radius_km": 1.0,
+          "exclude_food": false
+        }
+      }
+    },
+    {
+      "id": 1174,
+      "seq": 10,
+      "ts": "2026-11-20T17:32:12.958+09:00",
+      "event": "tool.result",
+      "payload": {
+        "tool": "search_spots",
+        "ok": false,
+        "error_code": "INVALID_KEY",
+        "duration_ms": 0
+      }
+    },
+    {
+      "id": 1175,
+      "seq": 11,
+      "ts": "2026-11-20T17:32:12.963+09:00",
+      "event": "step.exit",
+      "payload": {
+        "step": "execute",
+        "duration_ms": 11,
+        "ok": true
+      }
+    },
+    {
+      "id": 1176,
+      "seq": 12,
+      "ts": "2026-11-20T17:32:12.967+09:00",
+      "event": "step.enter",
+      "payload": {
+        "step": "respond"
+      }
+    },
+    {
+      "id": 1177,
+      "seq": 13,
+      "ts": "2026-11-20T17:32:12.971+09:00",
+      "event": "decision",
+      "payload": {
+        "kind": "fixed_answer",
+        "value": "INVALID_KEY",
+        "reason": "search_spots 실패로 계산하지 못해 정해 둔 안내로 답함"
+      }
+    },
+    {
+      "id": 1178,
+      "seq": 14,
+      "ts": "2026-11-20T17:32:12.976+09:00",
+      "event": "step.exit",
+      "payload": {
+        "step": "respond",
+        "duration_ms": 4,
+        "ok": true
+      }
+    },
+    {
+      "id": 1179,
+      "seq": 15,
+      "ts": "2026-11-20T17:32:12.981+09:00",
+      "event": "session.end",
+      "payload": {
+        "intent": "course",
+        "stop_reason": "fatal",
+        "error_type": null,
+        "answer": "Google 지도(장소 검색) 서비스 연결 설정에 문제가 있어 코스를 확인하지 못했습니다.\n서비스 관리자가 API 키 설정(.env 의 GOOG"
+      }
+    }
+  ]
+}

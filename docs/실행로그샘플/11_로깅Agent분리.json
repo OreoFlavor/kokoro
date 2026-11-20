@@ -1,0 +1,100 @@
+{
+  "request": {
+    "message": "고마워! 덕분에 잘 다녀왔어",
+    "now": "2026-11-21T15:00:00+09:00"
+  },
+  "note": "response 는 POST /api/chat 응답에서 좌표 · 경로(폴리라인)를 뺀 요약, execution_log 는 GET /api/logs/{session_id} 원문 (로깅 Agent 가 저장한 그대로)",
+  "response": {
+    "session_id": "1e389ab2f281",
+    "status": "ok",
+    "intent": "chitchat",
+    "answer": "천만에요! 잘 다녀오셨다니 기쁩니다. 언제든지 필요하시면 말씀해 주세요!",
+    "course": null,
+    "excluded": [],
+    "shops": [],
+    "replan_points": [],
+    "warnings": [],
+    "tool_errors": [],
+    "setup_hint": null,
+    "plan_draft": null,
+    "jpy_rate": null
+  },
+  "trace_from_chat_response": [
+    {
+      "seq": 1,
+      "ts": "2026-11-20T17:32:36.684+09:00",
+      "event": "session.start",
+      "payload": {
+        "user": "고마워! 덕분에 잘 다녀왔어",
+        "now": "2026-11-21T15:00:00+09:00",
+        "has_location": false,
+        "follow_up": false
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-11-20T17:32:36.687+09:00",
+      "event": "step.enter",
+      "payload": {
+        "step": "analyze"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-11-20T17:32:41.397+09:00",
+      "event": "decision",
+      "payload": {
+        "kind": "intent",
+        "value": "chitchat",
+        "reason": "사용자가 감사의 인사를 전하며 대화가 끝났음을 알리기 때문입니다."
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-11-20T17:32:41.397+09:00",
+      "event": "step.exit",
+      "payload": {
+        "step": "analyze",
+        "duration_ms": 4710,
+        "ok": true,
+        "intent": "chitchat",
+        "reason": "사용자가 감사의 인사를 전하며 대화가 끝났음을 알리기 때문입니다."
+      }
+    },
+    {
+      "seq": 5,
+      "ts": "2026-11-20T17:32:41.397+09:00",
+      "event": "step.enter",
+      "payload": {
+        "step": "respond"
+      }
+    },
+    {
+      "seq": 6,
+      "ts": "2026-11-20T17:32:42.334+09:00",
+      "event": "step.exit",
+      "payload": {
+        "step": "respond",
+        "duration_ms": 936,
+        "ok": true
+      }
+    },
+    {
+      "seq": 7,
+      "ts": "2026-11-20T17:32:42.335+09:00",
+      "event": "session.end",
+      "payload": {
+        "intent": "chitchat",
+        "stop_reason": null,
+        "error_type": null,
+        "answer": "천만에요! 잘 다녀오셨다니 기쁩니다. 언제든지 필요하시면 말씀해 주세요!"
+      }
+    }
+  ],
+  "execution_log": {
+    "GET /api/logs/{session_id}": 404,
+    "body": {
+      "detail": "그 세션의 실행 로그가 없습니다."
+    }
+  }
+}

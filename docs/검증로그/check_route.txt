@@ -1,0 +1,64 @@
+
+[1] 장소 3곳 (Google 2 · HotPepper 1) → 이름 · 좌표 · 실제 도보 경로
+   점: [(1, '가짜 미술관 A', 34.668, 135.503), (2, '가짜 시장 B', 34.6655, 135.5065), (3, '가짜 이자카야 가', 34.6662, 135.5022)]
+   구간: [{'from_seq': 1, 'to_seq': 2, 'duration_min': 7, 'distance_m': 530}, {'from_seq': 2, 'to_seq': 3, 'duration_min': 6, 'distance_m': 501}] | warnings: []
+   ✅ 계획 머리 정보 (제목 · 날짜 · 시작~복귀)
+   ✅ 장소 이름을 다시 조회 (Google 2곳 · HotPepper 1곳)
+   ✅ 좌표: Google 은 Place Details location, HotPepper 는 가게 좌표
+   ✅ 식당만 HotPepper 링크
+   식당 정보: {'genre': '居酒屋', 'genre_code': 'G001', 'budget_code': 'B003', 'budget_name': '3001～4000円'}
+   ✅ 식당은 장르(원문 · 코드) · 예산 구간도 (결정 12)
+   ✅ Google 장소에는 식당 정보 칸이 비어 있다
+   ✅ path 는 인코딩 폴리라인이고 1번 장소 → 마지막 장소
+   ✅ 구간마다 도보 분 · 거리
+   ✅ 정상이면 안내 없음
+
+[2] 없는 place_id 가 섞임
+   warnings: ['장소 1곳의 좌표를 불러오지 못해 지도에서 뺐습니다.', '장소 1곳의 이름을 불러오지 못했습니다.']
+   ✅ 목록에는 3곳 모두, 빠진 곳은 좌표 None
+   ✅ 경로 · 구간은 좌표가 있는 곳끼리 (1 → 3)
+   ✅ 좌표를 못 받은 곳이 있다고 안내
+
+[3] 장소 1곳 / 12곳 넘음
+   ✅ 1곳이면 경로 없이 점만 (안내 불필요)
+   warnings: ['지점(출발 · 복귀 포함)이 12곳을 넘어 실제 도보 경로 대신 순서만 직선으로 표시했습니다.']
+   ✅ 경유지가 10곳을 넘으면 Compute Routes 를 부르지 않음 (Essentials 등급 유지)
+   ✅ 순서만 직선으로 표시한다고 안내
+
+[4] Compute Routes 실패
+   warnings: ['실제 도보 경로를 불러오지 못해 순서만 직선으로 표시했습니다. (Google 경로 API 호출 한도에 닿았습니다. 잠시 뒤 다시 열어 주세요.)']
+   ✅ 경로만 실패하면 200, path None · 점은 그대로
+   ✅ 사유는 정해 둔 문장 (원문 숨김)
+
+[5] Google 키가 틀림
+   warnings: ['장소 2곳의 좌표를 불러오지 못해 지도에서 뺐습니다.', '장소 2곳의 이름을 불러오지 못했습니다.', '좌표가 있는 장소가 2곳 미만이라 경로를 그리지 않았습니다.']
+   ✅ Google 장소는 좌표 없음, HotPepper 가게는 그대로, 200
+   ✅ 응답에 키가 없음 (NF3002)
+
+[6] 캐시 · 없는 계획 · 저장 안 함
+   ✅ 같은 계획을 다시 열면 1시간 캐시에서 (Google 호출 0회)
+   ✅ 없는 계획은 404
+   ✅ plans · plan_items 에 좌표 · 경로 칸이 없다: ['plan_id', 'title', 'plan_date', 'start_time', 'end_time', 'area', 'source_session_id', 'created_at', 'updated_at', 'origin_kind', 'origin_place_id', 'origin_lat', 'origin_lng', 'return_kind', 'return_place_id', 'return_lat', 'return_lng', 'plan_id', 'seq', 'place_id', 'source', 'kind', 'arrive', 'depart']
+   ✅ DB 내용에 좌표 · 이름이 없다
+
+[7] 현재 위치에서 출발 → 장소 2곳 → 난바역 복귀
+   출발: {'seq': 0, 'kind': 'device', 'place_id': None, 'name': '출발 위치 (현재 위치)', 'lat': 34.664, 'lng': 135.5} | 복귀: {'seq': 3, 'kind': 'place', 'place_id': 'FAKE_STATION_NAMBA', 'name': '가짜 난바역', 'lat': 34.6659, 'lng': 135.5013}
+   구간: [(0, 1, 8), (1, 2, 7), (2, 3, 7)]
+   ✅ 출발 지점: 저장한 현재 위치 좌표 (seq 0)
+   ✅ 복귀 지점: place_id 로 이름 · 좌표를 다시 받음 (seq = 장소 수 + 1)
+   ✅ 경로가 출발 지점에서 시작해 복귀 지점에서 끝남
+   ✅ 첫 구간(출발 → 1번) · 복귀 구간(마지막 → 복귀)까지 도보 분 · 거리
+
+[8] 지역 중심에서 출발해 같은 곳으로 복귀 · 장소 1곳
+   ✅ 장소가 1곳이어도 출발 · 복귀가 있으면 왕복 경로를 그림
+   ✅ 계획 상세(names=true)에도 출발 · 복귀 지점 이름
+
+[9] 예산 없는 식당 · HotPepper 키가 틀림
+   카페: {'genre': 'カフェ・スイーツ', 'genre_code': 'G014', 'budget_code': None, 'budget_name': None, 'url': 'https://example.com/fake-hotpepper/J_FAKE_003'}
+   ✅ 예산이 없는 가게는 예산 칸만 None (화면은 원화를 숨김)
+   ✅ 계획 상세(names=true)와 지도가 같은 식당 정보
+   ✅ 가게 조회가 실패해도 200, 식당 정보 칸만 비우고 안내
+   ✅ 응답에 키가 없음 (NF3002)
+   ✅ DB 에 장르 · 예산 · 링크가 없다
+
+모든 확인 통과

@@ -3,6 +3,7 @@
 > 제출 산출물 **3) Tool 정의서**입니다(요구사항정의서 6장). `backend/app/tools/`에 구현된 내용을 기준으로 씁니다.
 > 산출물 항목: ① Tool별 이름 · 설명 · 입력 파라미터 · 출력 구조 ② 실패 케이스와 처리 방식 ③ 등록 및 확장 방법
 > 2026-11-19: 1일차 `tools.py`를 모듈로 나누고, 좌표 입력 · 실제 조회 기준 · 예산 구간 · 응답 캐시 · 가짜 응답 모드를 반영했습니다(1일차의 🔧 변경 예정 모두 반영).
+> 2026-11-20: 화면 디자인 검토에서 정한 백엔드 추가 사항을 **"추가 예정"**으로 표시했습니다(2-4 `genre_code`, 2-6 화면 원화 표시, 3-1 `get_shop_names` 필드 · `get_walking_route` 메인 지도용). 작업 목록은 화면 설계서 16-1절. 3-1 `get_shop_names` 필드(작업 C), 2-6 화면 원화 표시(작업 A), 2-4 `genre_code`(작업 B), 3-1 `get_walking_route` 메인 지도용(작업 D)은 **구현됨**(2026-11-20). 이 줄의 "추가 예정" 항목은 모두 구현됐습니다.
 
 | Tool | 파일 | 요구사항 |
 |---|---|---|
@@ -82,8 +83,8 @@
 | 언제 쓰는가 | 방문 순서와 도착 시각을 계산하려고 **지점 사이 도보 시간**이 필요할 때. 모든 쌍을 한 번에 받으므로 순서를 바꾸는 재계획에서는 다시 부르지 않음 |
 | 입력 | `place_ids` (장소 place_id 목록), `origin` (현재 위치: `{lat, lng}` 또는 place_id, 선택), `return_point` (복귀 지점: place_id 또는 `{lat, lng}`, 선택. `origin`과 같으면 한 지점으로 계산), `extra_points` (place_id 가 없는 지점 `[{label, lat, lng}]` — 코스에 식사를 넣을 때 HotPepper 가게, 이름표 `hp:가게id`). 지점은 합쳐서 2~10곳 |
 | 출력 | `mode: "WALK"`, `pairs[]`: `from`, `to`(place_id 또는 좌표 지점은 `"origin"` · `"return"`), `walk_min`, `distance_m`(경로 없으면 `None`) / `points`(계산한 지점 이름표), `return_is_origin`, `note` |
-| 실패 | 지점 2곳 미만 · 10곳 초과 · 같은 지점 중복 · 좌표 오류 → `BAD_ARGUMENT` / 계산 결과 없음 → `NO_DATA` / 할당량 초과(HTTP 429) → `RATE_LIMIT` |
-| 비고 | **일본은 대중교통 경로가 나오지 않음**(TRANSIT 확인: `ZERO_RESULTS` 또는 도보만). 도보 시간만 다룸. Route Matrix는 지점 수의 제곱만큼 요소를 셈(5곳 = 25요소, 식사 후보 2곳을 더하면 7~8곳 = 49~64요소) |
+| 실패 | 지점 2곳 미만 · 14곳 초과(2026-11-20 10곳 → 14곳: 출발 · 판단 후보 최대 10곳 · 식사 후보 2곳 · 복귀) · 같은 지점 중복 · 좌표 오류 → `BAD_ARGUMENT` / 계산 결과 없음 → `NO_DATA` / 할당량 초과(HTTP 429) → `RATE_LIMIT` |
+| 비고 | **일본은 대중교통 경로가 나오지 않음**(TRANSIT 확인: `ZERO_RESULTS` 또는 도보만). 도보 시간만 다룸. Route Matrix는 지점 수의 제곱만큼 요소를 셈(5곳 = 25요소, 식사 후보 2곳을 더하면 7~8곳 = 49~64요소). 판단 후보 수는 요청한 곳 수에 맞춰 정하므로(`judge.pool_size`: 가장 큰 곳 수 + 1, 최소 4 · 최대 10) 평소 2~3곳 요청은 그대로이고, 9곳 이상 요청이면 최대 14곳 = 196요소 |
 
 ### 2-4. `search_restaurants` — 보조 정보 검색: 식당 (F3004)
 | 항목 | 내용 |
@@ -91,7 +92,7 @@
 | 외부 API | HotPepper グルメ API (`format=json`) |
 | 언제 쓰는가 | **식사**를 말했을 때(식당 목록 — 그중 영업시간 · 예산을 판단할 수 있는 2곳은 **코스 시간표의 식사 후보**가 됨), 또는 **카페 · 디저트**를 말했을 때(카페 목록, `genre=G014`). 둘 다면 따로 두 번 불러 합침(각 3곳). search_spots가 준 좌표나 현재 위치를 넘김 |
 | 입력 | `lat`, `lng` (필수), `keyword` (**일본어만** 넘김 — 한국어면 결과가 비어 Agent가 버림. 예: 居酒屋 · ラーメン), `radius_m` (300 · 500 · 1000 · 2000 · 3000), `genre` (`G014` = カフェ・スイーツ. 장르 마스터 API 로 11-19 확인한 17개 중 지금 쓰는 것) |
-| 출력 | `shops[]`: `id`, `name`, `genre`, `open_text`, `close_text`, `budget_code`, `budget_name`, `budget_text`, `address`, `lat`, `lng`, `url`, `catch`(가게 소개 문구 · 일본어, 없으면 장르 소개 문구, 둘 다 없으면 `None`. 화면 한 줄 설명용, 판단에 안 씀) / `total_available` |
+| 출력 | `shops[]`: `id`, `name`, `genre`, `open_text`, `close_text`, `budget_code`, `budget_name`, `budget_text`, `address`, `lat`, `lng`, `url`, `catch`(가게 소개 문구 · 일본어, 없으면 장르 소개 문구, 둘 다 없으면 `None`. 화면 한 줄 설명용, 판단에 안 씀) / `total_available`. / `genre_code`(장르 코드, 예: G013 — **구현됨** 2026-11-20). 원문 `genre`는 바꾸지 않고, 화면이 이 코드로 한국어 이름표(`frontend/js/labels.js`의 `GENRE_KO`, 장르 마스터 API 2026-11-20 조회 17개)를 찾아 "라멘 (ラーメン)"처럼 옆에 덧붙임. 표에 없는 코드는 원문만. 대화 응답 `shops[]` · 코스 식사에도 실림(화면 설계서 결정 11 · 작업 B) |
 | 예산 | 판단에는 `budget_code` · `budget_name`(정해진 17단계 구간, 예: B002 "2001～3000円")을 씀. `budget_text`(average)는 자유 형식이라 화면 표시용으로만 씀. 없으면 `None` → 판단 불가 |
 | 실패 | 좌표 없음 · 반경 값 오류 · 모르는 장르 코드 → `BAD_ARGUMENT` / 본문 오류 2000 → `INVALID_KEY`, 3000 → `BAD_ARGUMENT` / 결과 없음 → `NO_DATA` |
 | 비고 | **오류도 HTTP 200** → 본문 `results.error` 확인. `open_text`는 자유 형식(「火: 11:00～21:00水、木…」, 「翌0:00」)이라 판단 단계 파서가 해석. 해석 못 하면 판단 불가. `close_text`에 광고 문구가 섞일 수 있음 |
@@ -109,11 +110,11 @@
 | 판단 규칙 | **`precip_prob_max`(하루 최대)로 판단하지 않음.** 장소에 머무는 시간이 걸친 `slots` 구간의 `pop ≥ 60`이면 실외 불가 |
 | 이용 조건 | 화면에 "Weather data © OpenWeather" 표기 |
 
-### 2-6. `get_jpy_rate` — 예산 판단용 환율
+### 2-6. `get_jpy_rate` — 예산 판단용 환율 (+ 화면 원화 표시)
 | 항목 | 내용 |
 |---|---|
 | 외부 API | 한국은행 ECOS 통계표 `731Y001`, 항목 `0000002`(원/일본엔(100엔)), 일별 |
-| 언제 쓰는가 | 사용자가 식사 **상한 금액을 원화로** 말해, 엔화로만 오는 식당 가격대(HotPepper `budget`, Google `priceRange`)와 비교해야 할 때. 단순 환율 질문("지금 엔화 환율 얼마야?")에도 씀 |
+| 언제 쓰는가 | 사용자가 식사 **상한 금액을 원화로** 말해, 엔화로만 오는 식당 가격대(HotPepper `budget`, Google `priceRange`)와 비교해야 할 때. 단순 환율 질문("지금 엔화 환율 얼마야?")에도 씀. **구현됨 (2026-11-20):** 화면에서 식당 엔 가격 옆에 원화 어림값을 보여 주려고, 식당이 있는 응답에서는 Agent 판단과 상관없이 같은 값을 `{krw_per_jpy, used_date, estimated}`로 싣습니다 — 대화 `ChatOut.jpy_rate`, 계획 상세(`?names=true`) · 계획 지도의 `jpy_rate`. Agent가 이미 받았으면 그 값을 쓰고, 아니면 표시용 함수 `display_rate`(3-1)가 부릅니다. 못 받으면 `null`(응답은 정상). 화면 설계서 16절 결정 10 · 16-1절 작업 A |
 | 판단에서 쓰는 곳 | 기획서 4-2 조건 6: 식당 예산 구간 상한(엔) × `krw_per_jpy` ≤ 1인 상한(원) |
 | 입력 | `search_date` (선택, 기본 오늘 KST, 미래 불가) |
 | 출력 | `krw_per_jpy`, `requested_date`, `used_date`, `estimated`, `note`, `source` |
@@ -137,8 +138,9 @@
 | 함수 | 외부 API · 필드 | 출력 | 쓰는 곳 |
 |---|---|---|---|
 | `get_place_name(place_id)` (`tools/places.py`) | Place Details `id,displayName,types,location` — displayName이 **Pro**, 나머지는 Essentials라 등급은 Pro 그대로 | `place_id`, `name`, `types`, `lat`, `lng` | 계획 상세(`?names=true`: 이름 · 한 줄 설명), 계획 지도(이름 · 좌표) |
-| `get_shop_names(shop_ids)` (`tools/hotpepper.py`) | HotPepper 가게 id 조회(최대 20개 한 번에) | `names`, `catches`, `shops`(`{id: {name, lat, lng, url}}`) | 계획 상세, 계획 지도 |
-| `get_walking_route(points)` (`tools/routes.py`) | Routes API **Compute Routes** (`travelMode: WALK`), 필드 마스크 `routes.polyline.encodedPolyline,routes.legs.duration,routes.legs.distanceMeters` → **Essentials 등급**(월 10,000회 무료). 경유지 10곳 이하만(11곳부터 Pro) | `polyline`(인코딩 폴리라인), `legs[]`: `duration_min`, `distance_m` | 계획 지도 `GET /api/plans/{id}/route` |
+| `get_shop_names(shop_ids)` (`tools/hotpepper.py`) | HotPepper 가게 id 조회(최대 20개 한 번에) | `names`, `catches`, `shops`(`{id: {name, lat, lng, url, genre, genre_code, budget_code, budget_name}}`). `genre`는 장르 이름 원문, 값이 없으면 `None`. **구현됨 (2026-11-20):** `genre` · `genre_code` · `budget_code` · `budget_name`은 계획 화면의 장르 · 예산 · 원화 표시용으로 `PlanItemOut`(`?names=true`) · `RoutePoint`에 그대로 실림(화면 설계서 결정 12 · 작업 C) | 계획 상세, 계획 지도 |
+| `display_rate()` (`app/jpy_rate.py`) | `get_jpy_rate`(ECOS)를 그대로 부름. **일본 날짜 단위 캐시**(하루 1번 고시) — 앞 영업일 값을 쓴 추정값(`estimated`)은 `TOOL_CACHE_TTL_SEC`(1시간)만, 실패는 담지 않음. Agent가 받은 값은 `remember()`로 넣어 같은 날 다시 부르지 않음 | `{krw_per_jpy, used_date, estimated}` 또는 `None`(실패 · 예외 — 오류 원문 · URL 없음, NF3002 · NF3003) | 식당이 있는 대화 응답 `ChatOut.jpy_rate`, 식당이 있는 계획 상세(`?names=true`) · 계획 지도 `jpy_rate` (작업 A) |
+| `get_walking_route(points)` (`tools/routes.py`) | Routes API **Compute Routes** (`travelMode: WALK`), 필드 마스크 `routes.polyline.encodedPolyline,routes.legs.duration,routes.legs.distanceMeters` → **Essentials 등급**(월 10,000회 무료). 경유지 10곳 이하만(11곳부터 Pro) | `polyline`(인코딩 폴리라인), `legs[]`: `duration_min`, `distance_m` | 계획 지도 `GET /api/plans/{id}/route`. **구현됨 (2026-11-20):** 대화 응답의 메인 지도 경로 `ChatOut.course.path` — `plan_route.walking_path`가 출발 → 장소 → 복귀 중 좌표 있는 지점으로 부름, 경유지 10곳 초과 · 2곳 미만이면 부르지 않음, 실패면 `null`, 계획 지도와 같은 1시간 캐시 (화면 설계서 결정 7 · 작업 D) |
 
 - `get_walking_route` 입력: 지점 목록(`{lat, lng}` 또는 place_id 문자열) 2곳 이상, 순서대로 출발 → 경유 → 도착. 실패: 지점 2곳 미만 · 경유지 10곳 초과 · 좌표 형식 오류 → `BAD_ARGUMENT`, 경로 없음 → `NO_DATA`, 그 밖은 Google 공통 처리(`INVALID_KEY` · `RATE_LIMIT` · `UPSTREAM_ERROR`)
 - 판단용 도보 시간은 계속 `get_walking_times`(Route Matrix)가 맡습니다. Compute Routes는 지도에 길 모양을 그릴 때만 부릅니다
@@ -188,5 +190,5 @@ python -m tests.check_tools --transit   # + 설계 확인: 일본 TRANSIT 경로
 ### 4-5. 가짜 응답 모드 (`tools/fake.py`)
 - 예제 `fake_kobis.py`처럼 `requests.get` · `requests.request`를 가로채 **만든 데이터**를 돌려줍니다. 외부 API 키는 연습용 키로 바꾸고, LLM(GMS) 키는 건드리지 않습니다.
 - 실제 응답을 녹화하지 않는 이유: Google은 장소 이름 · 주소의 장기 저장을, HotPepper는 데이터 복제 저장을 이용 조건으로 금지합니다(NF3007).
-- 들어 있는 것(모두 난바 근처): 가짜 미술관 A(10~17시, 월요일 휴무) · 가짜 시장 B(9~17시) · 가짜 전망대 C(10~22시) · **가짜 공원 D(영업시간 없음)** · 가짜 난바역, 식당 3곳(1곳은 영업시간 · 예산 없음), 18시 이후 강수확률 80%, 평일만 있는 환율, Compute Routes(지점을 직선으로 이은 진짜 형식의 인코딩 폴리라인, 거리 = 직선 × 1.25).
+- 들어 있는 것(모두 난바 근처): 가짜 미술관 A(10~17시, 월요일 휴무) · 가짜 시장 B(9~17시) · 가짜 전망대 C(10~22시) · **가짜 공원 D(영업시간 없음)** · 가짜 난바역, 식당 3곳(장르 코드 G001 · G013 · G014, 1곳은 영업시간 · 예산 없음), 18시 이후 강수확률 80%, 평일만 있는 환율, Compute Routes(지점을 직선으로 이은 진짜 형식의 인코딩 폴리라인, 거리 = 직선 × 1.25).
 - 쓰는 곳: Tool 시험, 4단계 Agent 시험, 4.7 대표 시나리오 재현.

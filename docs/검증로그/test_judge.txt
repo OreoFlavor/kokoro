@@ -1,0 +1,15 @@
+ok   test_time_helpers
+ok   test_filter_reasons
+ok   test_feasible_course_and_times
+ok   test_latest_departure_reverse_calc
+ok   test_closes_and_return_late
+ok   test_rain_only_for_outdoor_and_slot_based
+ok   test_counts_range_prefers_more_places
+ok   test_pool_and_reserve
+ok   test_shops
+ok   test_pool_size_follows_requested_count
+ok   test_five_places_course
+ok   test_search_matches_brute_force
+ok   test_ten_candidates_fast
+
+13개 통과

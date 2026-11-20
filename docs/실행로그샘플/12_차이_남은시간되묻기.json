@@ -1,0 +1,128 @@
+{
+  "request": {
+    "message": "난바, 30분 남았는데 세 곳 돌고 난바역으로 돌아올래",
+    "now": "2026-11-21T15:00:00+09:00"
+  },
+  "note": "response 는 POST /api/chat 응답에서 좌표 · 경로(폴리라인)를 뺀 요약, execution_log 는 GET /api/logs/{session_id} 원문 (로깅 Agent 가 저장한 그대로)",
+  "response": {
+    "session_id": "aa103d2fa222",
+    "status": "clarify",
+    "intent": "course",
+    "answer": "되묻기: 몇 시까지 어디로 돌아가야 하는지(또는 남은 시간)를 알려주실 수 있나요?",
+    "course": null,
+    "excluded": [],
+    "shops": [],
+    "replan_points": [],
+    "warnings": [],
+    "tool_errors": [],
+    "setup_hint": null,
+    "plan_draft": null,
+    "jpy_rate": null
+  },
+  "execution_log": [
+    {
+      "id": 144,
+      "seq": 1,
+      "ts": "2026-11-20T17:26:41.712+09:00",
+      "event": "session.start",
+      "payload": {
+        "user": "난바, 30분 남았는데 세 곳 돌고 난바역으로 돌아올래",
+        "now": "2026-11-21T15:00:00+09:00",
+        "has_location": false,
+        "follow_up": false
+      }
+    },
+    {
+      "id": 145,
+      "seq": 2,
+      "ts": "2026-11-20T17:26:41.720+09:00",
+      "event": "step.enter",
+      "payload": {
+        "step": "analyze"
+      }
+    },
+    {
+      "id": 146,
+      "seq": 3,
+      "ts": "2026-11-20T17:26:44.882+09:00",
+      "event": "decision",
+      "payload": {
+        "kind": "drop_ungrounded",
+        "value": [
+          "return_time",
+          "use_location"
+        ],
+        "reason": "요청 문장에 근거가 없는 조건"
+      }
+    },
+    {
+      "id": 147,
+      "seq": 4,
+      "ts": "2026-11-20T17:26:44.890+09:00",
+      "event": "decision",
+      "payload": {
+        "kind": "intent",
+        "value": "course",
+        "reason": "사용자가 30분 남았다고 말하며 난바에서 세 곳을 돌고 난바역으로 돌아가고 싶다고 함"
+      }
+    },
+    {
+      "id": 148,
+      "seq": 5,
+      "ts": "2026-11-20T17:26:44.895+09:00",
+      "event": "decision",
+      "payload": {
+        "kind": "clarify",
+        "value": [
+          "time"
+        ],
+        "reason": "계산할 기준(위치 · 복귀 시각)이 없음"
+      }
+    },
+    {
+      "id": 149,
+      "seq": 6,
+      "ts": "2026-11-20T17:26:44.899+09:00",
+      "event": "step.exit",
+      "payload": {
+        "step": "analyze",
+        "duration_ms": 3174,
+        "ok": true,
+        "intent": "course",
+        "reason": "사용자가 30분 남았다고 말하며 난바에서 세 곳을 돌고 난바역으로 돌아가고 싶다고 함"
+      }
+    },
+    {
+      "id": 150,
+      "seq": 7,
+      "ts": "2026-11-20T17:26:44.904+09:00",
+      "event": "step.enter",
+      "payload": {
+        "step": "respond"
+      }
+    },
+    {
+      "id": 151,
+      "seq": 8,
+      "ts": "2026-11-20T17:26:46.505+09:00",
+      "event": "step.exit",
+      "payload": {
+        "step": "respond",
+        "duration_ms": 1596,
+        "ok": true
+      }
+    },
+    {
+      "id": 152,
+      "seq": 9,
+      "ts": "2026-11-20T17:26:46.512+09:00",
+      "event": "session.end",
+      "payload": {
+        "intent": "course",
+        "stop_reason": null,
+        "error_type": null,
+        "answer": "되묻기: 몇 시까지 어디로 돌아가야 하는지(또는 남은 시간)를 알려주실 수 있나요?"
+      }
+    }
+  ]
+}

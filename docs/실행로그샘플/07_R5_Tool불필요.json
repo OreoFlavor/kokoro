@@ -1,0 +1,101 @@
+{
+  "request": {
+    "message": "안녕! 이거 어떻게 써?",
+    "now": "2026-11-21T15:00:00+09:00"
+  },
+  "note": "response 는 POST /api/chat 응답에서 좌표 · 경로(폴리라인)를 뺀 요약, execution_log 는 GET /api/logs/{session_id} 원문 (로깅 Agent 가 저장한 그대로)",
+  "response": {
+    "session_id": "857304dcad3e",
+    "status": "ok",
+    "intent": "help",
+    "answer": "안녕하세요! 도보 코스를 짜드릴 수 있습니다. 지역과 돌아갈 시각, 방문하고 싶은 장소를 알려주시면 적절한 코스를 제안해 드리겠습니다. 예를 들어, '난바, 18시까지 난바역으로 돌아와야 해. 걸어서 2~3곳'이라고 말씀해 주시면 됩니다.",
+    "course": null,
+    "excluded": [],
+    "shops": [],
+    "replan_points": [],
+    "warnings": [],
+    "tool_errors": [],
+    "setup_hint": null,
+    "plan_draft": null,
+    "jpy_rate": null
+  },
+  "execution_log": [
+    {
+      "id": 15,
+      "seq": 1,
+      "ts": "2026-11-20T17:24:44.611+09:00",
+      "event": "session.start",
+      "payload": {
+        "user": "안녕! 이거 어떻게 써?",
+        "now": "2026-11-21T15:00:00+09:00",
+        "has_location": false,
+        "follow_up": false
+      }
+    },
+    {
+      "id": 16,
+      "seq": 2,
+      "ts": "2026-11-20T17:24:44.618+09:00",
+      "event": "step.enter",
+      "payload": {
+        "step": "analyze"
+      }
+    },
+    {
+      "id": 17,
+      "seq": 3,
+      "ts": "2026-11-20T17:24:47.004+09:00",
+      "event": "decision",
+      "payload": {
+        "kind": "intent",
+        "value": "help",
+        "reason": "어플리케이션 사용법에 대한 질문"
+      }
+    },
+    {
+      "id": 18,
+      "seq": 4,
+      "ts": "2026-11-20T17:24:47.007+09:00",
+      "event": "step.exit",
+      "payload": {
+        "step": "analyze",
+        "duration_ms": 2387,
+        "ok": true,
+        "intent": "help",
+        "reason": "어플리케이션 사용법에 대한 질문"
+      }
+    },
+    {
+      "id": 19,
+      "seq": 5,
+      "ts": "2026-11-20T17:24:47.007+09:00",
+      "event": "step.enter",
+      "payload": {
+        "step": "respond"
+      }
+    },
+    {
+      "id": 20,
+      "seq": 6,
+      "ts": "2026-11-20T17:24:49.039+09:00",
+      "event": "step.exit",
+      "payload": {
+        "step": "respond",
+        "duration_ms": 2017,
+        "ok": true
+      }
+    },
+    {
+      "id": 21,
+      "seq": 7,
+      "ts": "2026-11-20T17:24:49.044+09:00",
+      "event": "session.end",
+      "payload": {
+        "intent": "help",
+        "stop_reason": null,
+        "error_type": null,
+        "answer": "안녕하세요! 도보 코스를 짜드릴 수 있습니다. 지역과 돌아갈 시각, 방문하고 싶은 장소를 알려주시면 적절한 코스를 제안해 드리겠습니다. 예를 들"
+      }
+    }
+  ]
+}

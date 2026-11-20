@@ -1,0 +1,115 @@
+{
+  "request": {
+    "message": "근처 추천해 줘",
+    "now": "2026-11-21T15:00:00+09:00"
+  },
+  "note": "response 는 POST /api/chat 응답에서 좌표 · 경로(폴리라인)를 뺀 요약, execution_log 는 GET /api/logs/{session_id} 원문 (로깅 Agent 가 저장한 그대로)",
+  "response": {
+    "session_id": "3637a7d8a772",
+    "status": "clarify",
+    "intent": "course",
+    "answer": "되묻기: 어느 지역(또는 현재 위치)에서 출발하는지, 몇 시까지 어디로 돌아가야 하는지(또는 남은 시간)를 알려주세요.",
+    "course": null,
+    "excluded": [],
+    "shops": [],
+    "replan_points": [],
+    "warnings": [],
+    "tool_errors": [],
+    "setup_hint": null,
+    "plan_draft": null,
+    "jpy_rate": null
+  },
+  "execution_log": [
+    {
+      "id": 22,
+      "seq": 1,
+      "ts": "2026-11-20T17:25:05.114+09:00",
+      "event": "session.start",
+      "payload": {
+        "user": "근처 추천해 줘",
+        "now": "2026-11-21T15:00:00+09:00",
+        "has_location": false,
+        "follow_up": false
+      }
+    },
+    {
+      "id": 23,
+      "seq": 2,
+      "ts": "2026-11-20T17:25:05.121+09:00",
+      "event": "step.enter",
+      "payload": {
+        "step": "analyze"
+      }
+    },
+    {
+      "id": 24,
+      "seq": 3,
+      "ts": "2026-11-20T17:25:06.753+09:00",
+      "event": "decision",
+      "payload": {
+        "kind": "intent",
+        "value": "course",
+        "reason": "근처 추천해줘"
+      }
+    },
+    {
+      "id": 25,
+      "seq": 4,
+      "ts": "2026-11-20T17:25:06.767+09:00",
+      "event": "decision",
+      "payload": {
+        "kind": "clarify",
+        "value": [
+          "location",
+          "time"
+        ],
+        "reason": "계산할 기준(위치 · 복귀 시각)이 없음"
+      }
+    },
+    {
+      "id": 26,
+      "seq": 5,
+      "ts": "2026-11-20T17:25:06.767+09:00",
+      "event": "step.exit",
+      "payload": {
+        "step": "analyze",
+        "duration_ms": 1644,
+        "ok": true,
+        "intent": "course",
+        "reason": "근처 추천해줘"
+      }
+    },
+    {
+      "id": 27,
+      "seq": 6,
+      "ts": "2026-11-20T17:25:06.767+09:00",
+      "event": "step.enter",
+      "payload": {
+        "step": "respond"
+      }
+    },
+    {
+      "id": 28,
+      "seq": 7,
+      "ts": "2026-11-20T17:25:07.943+09:00",
+      "event": "step.exit",
+      "payload": {
+        "step": "respond",
+        "duration_ms": 1162,
+        "ok": true
+      }
+    },
+    {
+      "id": 29,
+      "seq": 8,
+      "ts": "2026-11-20T17:25:07.945+09:00",
+      "event": "session.end",
+      "payload": {
+        "intent": "course",
+        "stop_reason": null,
+        "error_type": null,
+        "answer": "되묻기: 어느 지역(또는 현재 위치)에서 출발하는지, 몇 시까지 어디로 돌아가야 하는지(또는 남은 시간)를 알려주세요."
+      }
+    }
+  ]
+}

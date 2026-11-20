@@ -1,0 +1,135 @@
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+이벤트 구독자 오류(LoggingAgent.handle): OperationalError
+이벤트 구독자 오류(main.<locals>.explode): RuntimeError
+== 가짜 LLM + 가짜 Tool 응답 ==
+
+[1] 로깅 Agent 를 연결하지 않고 실행
+   ✅ 구독자 0명이어도 메인 Agent 가 정상 응답
+
+[2] 로깅 Agent 연결 후 요청 1건
+   ✅ 로깅을 붙여도 결과가 같다 (답변 문장까지)
+   ✅ LLM 호출 횟수가 로깅 연결 전과 같다 {'analyze': 1, 'answer': 1} — 로깅 Agent 는 LLM 을 부르지 않는다
+   이벤트 순서: session.start → step.enter → decision → step.exit → step.enter → step.exit → step.enter → tool.call → tool.result → tool.call → tool.result → tool.call → tool.result → tool.call → tool.result → tool.call → tool.result → tool.call → tool.result → tool.call → tool.result → tool.call → tool.result → tool.call → tool.result → tool.call → tool.result → tool.call → tool.result → tool.call → tool.result → tool.call → tool.result → step.exit → step.enter → step.exit → step.enter → step.exit → session.end
+   ✅ session.start 로 시작해 session.end 로 끝남
+   ✅ 5개 단계의 진입 · 종료 이벤트: ['analyze', 'execute', 'judge', 'plan', 'respond']
+   ✅ 단계 종료에 소요 시간(duration_ms)
+   ✅ Tool 호출 요청 13건 · 응답 13건
+   ✅ Tool 호출 요청에 tool · args
+   ✅ Tool 응답에 ok · error_code · duration_ms
+   ✅ Tool 이벤트 수 = 실제 호출 수 (캐시 사용은 호출 아님)
+
+[3] LLM 판단과 이유
+   ✅ analyze 종료 이벤트에 의도와 이유: course / 코스 요청으로 봄 (가짜 분석)
+   ✅ decision(kind=intent) 에 판단 값과 이유
+
+[4] 받은 그대로, 발생 순서대로 저장
+   ✅ 발행 39건 = 저장 39건, 내용 · 순서 일치
+   ✅ seq 가 1부터 빠짐없이 증가
+   ✅ 모든 이벤트에 session_id · ts
+
+[5] 세션 단위 구분
+   ✅ 인사 세션(s2)에는 Tool 이벤트가 없다
+   ✅ 다른 세션을 실행해도 s1 로그는 그대로
+   ✅ 로깅을 연결하지 않았던 nolog 세션은 저장되지 않음
+   ✅ 같은 세션의 후속 요청은 같은 로그에 이어짐
+   ✅ 후속 요청에서도 seq 가 이어짐
+   ✅ 두 번째 session.start 에 follow_up=True
+
+[6] 목록 · 상세 · 삭제 (F3014)
+   목록: [('s3', 2, 79), ('s2', 1, 7), ('s1', 1, 39)]
+   ✅ 목록: 세션 단위, 최근 순
+   ✅ 목록에 첫 요청 문장
+   ✅ 목록에 요청 수
+   ✅ s2 삭제
+   ✅ 삭제가 목록에 바로 반영
+   ✅ 없는 세션 삭제는 0건
+
+[7] 실행 로그 수정 불가
+   ✅ 로그 함수는 목록 · 상세 · 삭제뿐: ['delete_session_log', 'get_session_log', 'list_sessions']
+   ✅ DB 에서 직접 UPDATE 해도 트리거가 막음
+
+[8] 로깅 Agent 코드에 LLM 의존이 없다
+   import: ['..db', '.logs', '.subscriber', 'json']
+   ✅ logging_agent 가 LLM · 메인 Agent 모듈을 import 하지 않음
+
+[9] 저장 실패해도 대화는 정상
+   ✅ 저장 실패 · 구독자 예외에도 같은 결과
+   ✅ 떼어 낸 로깅 Agent 에는 기록되지 않음
+   ✅ session_scope 밖의 emit 은 발행하지 않음
+
+모든 확인 통과
