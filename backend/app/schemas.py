@@ -124,6 +124,15 @@ class Stop(BaseModel):
     address: str | None = None
     genre: str | None = None
     budget_name: str | None = None
+    lat: float | None = None         # 화면 지도 마커용. 응답에만 싣고 저장하지 않는다 (Google 약관 14.3 · NF3007)
+    lng: float | None = None
+
+
+class MapPoint(BaseModel):
+    """출발 · 복귀 지점 (지도 마커용, 저장하지 않음)"""
+    name: str | None = None
+    lat: float | None = None
+    lng: float | None = None
 
 
 class Course(BaseModel):
@@ -131,7 +140,9 @@ class Course(BaseModel):
     walk_back: int | None = None
     return_arrive: str | None = None
     total_walk: int | None = None
-    return_point: str | None = None
+    return_point: str | None = None          # 복귀 지점 이름 (기존 칸 그대로)
+    origin_point: MapPoint | None = None     # 출발 지점 (현재 위치 · 지역 중심 · 복귀 지점)
+    end_point: MapPoint | None = None        # 복귀 지점 좌표
 
 
 class Excluded(BaseModel):
@@ -179,6 +190,11 @@ class ChatOut(BaseModel):
     tool_errors: list[ToolError] = []
     setup_hint: str | None = None    # API 키 누락 등 설정 안내 (키 값 · 오류 원문은 넣지 않는다, NF3002)
     plan_draft: PlanIn | None = None  # 코스를 그대로 POST /api/plans 로 보낼 수 있는 초안 (place_id 만)
+
+
+# ── 화면 설정 (GET /api/config) ─────────────────────────────
+class ClientConfig(BaseModel):
+    maps_browser_key: str | None = None   # 비어 있으면 None — 화면이 '지도 키 설정 필요' 안내를 띄운다
 
 
 # ── 실행 로그 (GET /api/logs …) ───────────────────────────────

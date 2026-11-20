@@ -22,7 +22,8 @@ def _int(name: str, default: int) -> int:
 
 
 # ── API 키 (이름만. 값은 .env) ─────────────────────────────
-GOOGLE_KEY_NAME = "GOOGLE_MAPS_API_KEY"      # Places · Routes
+GOOGLE_KEY_NAME = "GOOGLE_MAPS_API_KEY"      # Places · Routes (서버에서만 쓴다)
+MAPS_BROWSER_KEY_NAME = "GOOGLE_MAPS_BROWSER_KEY"   # 지도 화면용 Maps JavaScript API 키 (브라우저에 전달됨 → 리퍼러 · API 제한 필수)
 HOTPEPPER_KEY_NAME = "HOTPEPPER_API_KEY"
 WEATHER_KEY_NAME = "OPENWEATHER_API_KEY"
 ECOS_KEY_NAME = "ECOS_API_KEY"

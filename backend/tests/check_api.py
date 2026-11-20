@@ -61,7 +61,9 @@ def main():
     paths = spec["paths"]
     print("   경로:", {p: sorted(m.upper() for m in v) for p, v in paths.items()})
     tags = {t for v in paths.values() for op in v.values() for t in op.get("tags", [])}
-    check(tags == {"chat", "plans", "logs"}, f"tags 세 묶음이 따로: {sorted(tags)}")
+    # 필수 세 묶음(F3017) + 화면 설정(config, 지도 키 — 요구사항 외 추가)
+    check({"chat", "plans", "logs"} <= tags and tags <= {"chat", "plans", "logs", "config"},
+          f"tags 세 묶음이 따로 (+ 화면 설정 config): {sorted(tags)}")
     check({"/api/chat", "/api/plans", "/api/plans/{plan_id}", "/api/logs", "/api/logs/{session_id}"} <= set(paths),
           "대화 · 계획 · 로그가 서로 다른 경로")
     check(not ({"put", "patch"} & set(paths["/api/logs/{session_id}"])), "로그 경로에 수정(PUT · PATCH) 없음")

@@ -3,6 +3,7 @@
     /api/chat    대화 (메인 Agent)               tags=chat
     /api/plans   계획 관리 (SQLite)              tags=plans
     /api/logs    실행 로그 (목록 · 상세 · 삭제)   tags=logs
+    /api/config  화면 설정 (지도 화면용 브라우저 키) tags=config
 /docs 에서 세 묶음이 따로 보인다.
 
 실행 (backend 폴더에서, app 폴더 바깥):
@@ -19,7 +20,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import config
-from .api import chat, logs, plans
+from .api import chat, client_config, logs, plans
 from .db import init_db
 from .events import BUS
 from .logging_agent import LoggingAgent
@@ -42,3 +43,4 @@ app.add_middleware(
 app.include_router(chat.router)
 app.include_router(plans.router)
 app.include_router(logs.router)
+app.include_router(client_config.router)
