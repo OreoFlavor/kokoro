@@ -90,3 +90,110 @@ class PlanOut(BaseModel):
 class PlanSaved(PlanOut):
     """저장 · 수정 결과. 같은 날짜에 시간이 겹치는 계획이 있으면 저장은 하고 함께 알린다 (F3015)"""
     overlaps: list[PlanBrief] = []
+
+
+# ── 대화 (POST /api/chat) ─────────────────────────────────────
+class Location(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=500)
+    session_id: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9_\-]+$",
+                                   description="있으면 이전 대화를 이어 간다 (Memory). 없으면 새로 만들어 응답에 돌려준다")
+    location: Location | None = Field(default=None, description="브라우저 '현재 위치 사용'")
+    now: datetime | None = Field(default=None, description="시험 · 시연용 기준 시각. 시간대가 없으면 일본 시각으로 본다")
+
+
+class Stop(BaseModel):
+    place_id: str
+    name: str | None = None          # 응답에만 싣는다 (저장하지 않음)
+    indoor: bool = False
+    walk_from_prev: int | None = None
+    arrive: str
+    depart: str
+    stay: int | None = None
+    close: str | None = None         # 영업시간 정보가 없는 야외 명소는 None
+    latest_depart: str | None = None
+    open_air: str | None = None      # '사찰' · '신사' · '공원' · '거리' — 영업시간 정보 없이 시간 제약 없음으로 계산한 곳
+    night: bool = False              # 야외 명소인데 밤 시간대(18시 이후 · 6시 전)에 걸림 — 현장 확인 안내를 붙인다
+    meal: bool = False               # 코스에 넣은 식사 (HotPepper 가게). place_id 는 'hp:가게id'
+    shop_id: str | None = None
+    url: str | None = None
+    address: str | None = None
+    genre: str | None = None
+    budget_name: str | None = None
+
+
+class Course(BaseModel):
+    stops: list[Stop]
+    walk_back: int | None = None
+    return_arrive: str | None = None
+    total_walk: int | None = None
+    return_point: str | None = None
+
+
+class Excluded(BaseModel):
+    place_id: str | None = None
+    name: str | None = None
+    reason: str
+
+
+class Shop(BaseModel):
+    """보조 정보 (F3004 HotPepper). 코스 시간표에는 넣지 않는다"""
+    id: str | None = None
+    name: str | None = None
+    status: str | None = None        # 가능 · 불가 · 판단 불가
+    reasons: list[str] = []
+    address: str | None = None
+    url: str | None = None
+    genre: str | None = None
+    budget: str | None = None
+
+
+class TraceItem(BaseModel):
+    seq: int
+    ts: str
+    event: str                       # session.start · step.enter · tool.call · decision · replan …
+    payload: dict
+
+
+class ToolError(BaseModel):
+    tool: str
+    code: str
+    message: str
+
+
+class ChatOut(BaseModel):
+    session_id: str
+    status: Literal["ok", "clarify", "infeasible", "rate_limited", "setup_required", "error"]
+    intent: str | None = None
+    answer: str
+    course: Course | None = None
+    excluded: list[Excluded] = []
+    shops: list[Shop] = []
+    trace: list[TraceItem] = []      # 이번 요청의 실행 단계 · Tool 호출을 실행 순서대로 (F3019)
+    replan_points: list[int] = []    # trace 안에서 재계획이 일어난 seq
+    warnings: list[str] = []         # 판단에 쓴 가정 · 기준 변경 안내
+    tool_errors: list[ToolError] = []
+    setup_hint: str | None = None    # API 키 누락 등 설정 안내 (키 값 · 오류 원문은 넣지 않는다, NF3002)
+    plan_draft: PlanIn | None = None  # 코스를 그대로 POST /api/plans 로 보낼 수 있는 초안 (place_id 만)
+
+
+# ── 실행 로그 (GET /api/logs …) ───────────────────────────────
+class LogSession(BaseModel):
+    session_id: str
+    event_count: int
+    request_count: int
+    first_request: str | None = None
+    started_at: str
+    ended_at: str
+
+
+class LogEvent(BaseModel):
+    id: int
+    seq: int
+    ts: str
+    event: str
+    payload: dict

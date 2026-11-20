@@ -4,6 +4,6 @@
     app = make_graph(llm_analyze, llm_answer, BUS.emit)
     run_agent(app, "…", emit=BUS.emit)
 """
-from .bus import BUS, EventBus, current_session, session_scope
+from .bus import BUS, EventBus, collect, current_session, session_scope
 
-__all__ = ["BUS", "EventBus", "current_session", "session_scope"]
+__all__ = ["BUS", "EventBus", "collect", "current_session", "session_scope"]

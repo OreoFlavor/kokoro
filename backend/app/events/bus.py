@@ -7,6 +7,7 @@
       run_agent 가 session_scope(sid) 안에서 그래프를 돌리면 BUS.emit(event, **payload) 가
       지금 세션의 session_id 를 붙여 발행한다. 노드의 emit 호출 모양은 그대로 둔다.
     · 구독자 오류는 삼키고 경고만 남긴다 — 로깅이 고장 나도 대화는 계속된다 (F3013 "저장에 실패해도")
+    · collect() — 요청 하나에서 발행된 이벤트를 따로 모은다. 화면용 trace(F3019)는 로그 DB 를 읽지 않고 이것을 쓴다
 
 메시지 모양: {"event", "session_id", "seq", "ts", "payload"}
 """
@@ -22,6 +23,19 @@ log = logging.getLogger(__name__)
 MAX_SEQ_SESSIONS = 1000        # 순번을 기억할 세션 수 (오래된 세션부터 잊는다)
 
 _current_session: contextvars.ContextVar[str | None] = contextvars.ContextVar("session_id", default=None)
+_collector: contextvars.ContextVar[list | None] = contextvars.ContextVar("collector", default=None)
+
+
+@contextmanager
+def collect():
+    """이 안에서 발행된 이벤트를 목록에 모은다 — /api/chat 이 화면에 보여 줄 trace (F3019).
+    구독자(로깅 Agent)와 상관없이 모이므로, 로깅이 멈춰도 화면의 실행 이력은 그대로 나온다."""
+    box: list = []
+    token = _collector.set(box)
+    try:
+        yield box
+    finally:
+        _collector.reset(token)
 
 
 @contextmanager
@@ -65,6 +79,9 @@ class EventBus:
         msg = {"event": event, "session_id": session_id, "seq": self._next_seq(session_id),
                "ts": datetime.now().astimezone().isoformat(timespec="milliseconds"),
                "payload": payload}
+        box = _collector.get()
+        if box is not None:
+            box.append(msg)
         for fn in list(self._subs):
             try:
                 fn(msg)
