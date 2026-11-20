@@ -2,7 +2,7 @@
 
 노드는 바꾼 칸만 dict 로 돌려준다.
 """
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 from pydantic import BaseModel, Field
 
@@ -20,6 +20,7 @@ class State(TypedDict, total=False):
     changed: list              # 이번 요청에서 바뀐 조건 이름
     user_conditions: dict      # 사용자가 말한 조건 (재계획이 바꾼 반경 · 실내는 빼고 Memory 에 남긴다)
     resume: dict | None        # "여기 30분 더" — {"stop", "start_min", "extend_min", "remaining"}
+    avoid: list                # "다른 곳 추천해 줘" — 이 세션에서 이미 추천한 place_id (후보에서 뺀다)
 
     # analyze (F3005)
     intent: str                # course · rate · chitchat · help
@@ -77,9 +78,12 @@ class Analysis(BaseModel):
     count_min: int | None = Field(None, description="돌 곳 수의 최소. '2~3곳'이면 2, '세 곳'이면 3. 말하지 않았으면 비움")
     count_max: int | None = Field(None, description="돌 곳 수의 최대. '2~3곳'이면 3, '세 곳'이면 3. 말하지 않았으면 비움")
     count_exact: bool = Field(False, description="'꼭 세 곳', '세 곳'처럼 정확한 수로 말했으면 true, 범위로 말했으면 false")
-    kinds: list[str] = Field(default_factory=list, description="가고 싶은 장소 종류 검색어(예: 박물관, 시장, 전망대). 말하지 않았으면 []")
+    kinds: list[str] = Field(default_factory=list, description="가고 싶은 장소 종류 검색어(예: 박물관, 시장, 전망대, 공원, 카페, 소품샵). 말하지 않았으면 []")
+    kinds_mode: Literal["only", "add"] = Field("only", description="kinds 를 말한 방식. '공원 위주로', '박물관만' → only (그 종류로만 코스). "
+                                                                 "'중간에 카페 들르고', '공원도 넣어줘' → add (평소 볼거리에 그 종류를 더함). kinds 가 [] 이면 only")
     indoor_only: bool = Field(False, description="실내만 원하거나 '비 오면 실내'라고 했으면 true")
-    include_meal: bool = Field(False, description="식사 · 저녁 · 점심을 코스에 넣어 달라고 했으면 true")
+    include_meal: bool = Field(False, description="식사 · 저녁 · 점심을 코스에 넣어 달라고 했거나, 식당 · 카페 · 디저트 가게 "
+                                                  "정보를 알려 달라고 했으면 true")
     meal_keyword: str | None = Field(None, description="원하는 음식 종류를 일본어 키워드로(예: ラーメン, 居酒屋). 말하지 않았으면 비움")
     budget_krw: int | None = Field(None, description="식사 1인 상한 금액을 원화로 말했으면 그 금액(원). 아니면 비움")
     budget_jpy: int | None = Field(None, description="식사 1인 상한 금액을 엔화로 말했으면 그 금액(엔). 아니면 비움")

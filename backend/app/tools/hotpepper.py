@@ -12,9 +12,15 @@ HOTPEPPER_URL = "http://webservice.recruit.co.jp/hotpepper/gourmet/v1/"
 RANGE_CODE = {300: 1, 500: 2, 1000: 3, 2000: 4, 3000: 5}     # 반경(m) → HotPepper range 값
 
 
-def search_restaurants(lat: float, lng: float, keyword: str | None = None, radius_m: int = 1000):
+GENRES = {"G014": "カフェ・スイーツ"}       # 지금 쓰는 장르 코드 (장르 마스터 API 로 11-19 확인. 전체 17개)
+
+
+def search_restaurants(lat: float, lng: float, keyword: str | None = None, radius_m: int = 1000,
+                       genre: str | None = None):
     if lat is None or lng is None:
         return fail("BAD_ARGUMENT", "lat, lng는 필수입니다. (search_spots가 준 좌표나 현재 위치를 넘긴다)")
+    if genre is not None and genre not in GENRES:
+        return fail("BAD_ARGUMENT", f"genre는 {list(GENRES)} 중 하나여야 합니다.")
     if radius_m not in RANGE_CODE:
         return fail("BAD_ARGUMENT", f"radius_m은 {list(RANGE_CODE)} 중 하나여야 합니다.")
     key = config.get_key(config.HOTPEPPER_KEY_NAME)
@@ -24,6 +30,8 @@ def search_restaurants(lat: float, lng: float, keyword: str | None = None, radiu
               "count": 20, "format": "json"}
     if keyword:
         params["keyword"] = keyword
+    if genre:
+        params["genre"] = genre
     try:
         res = requests.get(HOTPEPPER_URL, params=params, timeout=config.TOOL_TIMEOUT_SEC)
         res.raise_for_status()

@@ -11,8 +11,13 @@
     가짜 미술관 A   10:00~17:00, 월요일 휴무        (실내)
     가짜 시장 B     09:00~17:00                     (market → 실내로 봄)
     가짜 전망대 C   10:00~22:00
-    가짜 공원 D     영업시간 없음                   ← 판단하지 않고 제외되는지 볼 때
+    가짜 공원 D     영업시간 없음 (야외 공원)         ← 시간 제약 없음으로 코스에 넣고 그 사실을 밝히는지 볼 때
+    가짜 갤러리 F   영업시간 없음 (실내)             ← 판단하지 않고 제외되는지 볼 때
+    가짜 간판 G     리뷰 11건                       ← 검색 순서가 앞이어도 뒤로 밀리는지 볼 때
+    가짜 도매시장 H wholesaler                      ← 검색 단계에서 빠지는지 볼 때
+    가짜 카페 I     카페 (10~19시)                  ← '카페' 검색에만 나옴. 종류를 더해 달라고 하면 코스에 들어가는지 볼 때
     가짜 난바역     복귀 지점 검색용 ("역"이 들어간 검색어)
+    가짜 식당 시장  식당 유형 — 관광지 검색에서는 빠져야 함
     식당 3곳        그중 1곳은 영업시간 · 예산이 비어 있음
     날씨            18시 이후 강수확률 80%, 그 전 10%
     환율            평일만 값이 있음 (주말이면 직전 평일 값 → estimated)
@@ -34,15 +39,31 @@ KEY_NAMES = [config.GOOGLE_KEY_NAME, config.HOTPEPPER_KEY_NAME, config.WEATHER_K
 
 MUSEUM_ID, MARKET_ID, TOWER_ID, PARK_ID, STATION_ID = (
     "FAKE_MUSEUM_A", "FAKE_MARKET_B", "FAKE_TOWER_C", "FAKE_PARK_D", "FAKE_STATION_NAMBA")
+FOOD_ID = "FAKE_FOOD_E"     # 이름에 '시장'이 든 식당 — 관광지 후보에서 빠져야 한다 (search_spots 의 식당 거르기)
+GALLERY_ID = "FAKE_GALLERY_F"      # 영업시간 없는 실내 시설 — 야외 명소가 아니므로 판단하지 않고 제외
+SIGN_ID = "FAKE_SIGN_G"            # 리뷰가 적은 관광지 — 검색 순서가 앞이어도 뒤로 밀려야 한다
+WHOLESALE_ID = "FAKE_WHOLESALE_H"  # 도매시장 — 검색 단계에서 빠져야 한다
+CAFE_ID = "FAKE_CAFE_I"            # 카페 — '카페' 검색에만 나온다 (사용자가 직접 원하면 식당 거르기를 끔)
 
 # place_id → (이름, 좌표, 유형, 영업시간(open, close) 또는 None, 휴무 요일(Google: 0=일요일))
 SPOTS = {
+    # 검색 결과 맨 앞 — 리뷰가 적어 뒤로 밀리는지 본다
+    SIGN_ID: ("가짜 간판 G", (34.6661, 135.5008), ["tourist_attraction"], ((10, 0), (20, 0)), set()),
     MUSEUM_ID: ("가짜 미술관 A", (34.6680, 135.5030), ["museum", "tourist_attraction"], ((10, 0), (17, 0)), {1}),
     MARKET_ID: ("가짜 시장 B", (34.6655, 135.5065), ["market", "tourist_attraction"], ((9, 0), (17, 0)), set()),
     TOWER_ID: ("가짜 전망대 C", (34.6700, 135.4990), ["tourist_attraction"], ((10, 0), (22, 0)), set()),
     PARK_ID: ("가짜 공원 D", (34.6630, 135.4980), ["park"], None, set()),
     STATION_ID: ("가짜 난바역", (34.6659, 135.5013), ["train_station", "transit_station"], ((0, 0), None), set()),
+    FOOD_ID: ("가짜 식당 시장", (34.6664, 135.5020), ["korean_restaurant", "restaurant", "food"], ((11, 0), (22, 0)), set()),
+    GALLERY_ID: ("가짜 갤러리 F", (34.6672, 135.5035), ["art_gallery"], None, set()),
+    WHOLESALE_ID: ("가짜 도매시장 H", (34.6668, 135.5040), ["wholesaler", "market"], ((5, 0), (14, 0)), set()),
+    CAFE_ID: ("가짜 카페 I", (34.6666, 135.5025), ["cafe", "food"], ((10, 0), (19, 0)), set()),
 }
+
+# place_id → (평점, 리뷰 수). 없으면 '모름' (뒤로 밀림). 가짜 간판 G 는 리뷰가 적어 뒤로 밀려야 한다
+RATINGS = {MUSEUM_ID: (4.3, 1200), MARKET_ID: (4.1, 850), TOWER_ID: (4.4, 3100), PARK_ID: (4.0, 640),
+           STATION_ID: (3.9, 9000), FOOD_ID: (4.3, 363), GALLERY_ID: (4.2, 300), SIGN_ID: (4.6, 11),
+           WHOLESALE_ID: (4.0, 3385), CAFE_ID: (4.5, 900)}
 
 SHOPS = [
     {"id": "J_FAKE_001", "name": "가짜 이자카야 가", "genre": {"name": "居酒屋"}, "lat": 34.6662, "lng": 135.5022,
@@ -91,8 +112,12 @@ def _periods(hours, closed_days):
 
 def _place(pid):
     name, (lat, lng), types, _, _ = SPOTS[pid]
-    return {"id": pid, "displayName": {"text": name}, "location": {"latitude": lat, "longitude": lng},
-            "types": types, "formattedAddress": f"(가짜 주소) 오사카 난바 {pid}"}
+    rating, count = RATINGS.get(pid, (None, None))
+    out = {"id": pid, "displayName": {"text": name}, "location": {"latitude": lat, "longitude": lng},
+           "types": types, "formattedAddress": f"(가짜 주소) 오사카 난바 {pid}"}
+    if rating is not None:
+        out["rating"], out["userRatingCount"] = rating, count
+    return out
 
 
 def _waypoint_coord(wp):
@@ -113,9 +138,12 @@ def fake_request(method, url, headers=None, json=None, timeout=None, **_):
         rect = body.get("locationRestriction", {}).get("rectangle", {})
         low, high = rect.get("low", {}), rect.get("high", {})
         want_station = "역" in query
+        want_cafe = "카페" in query
         places = []
         for pid, (_, (lat, lng), types, _, _) in SPOTS.items():
             if "zzzz" in query or (pid == STATION_ID) != want_station:
+                continue
+            if ("cafe" in types) != want_cafe:              # 카페는 '카페' 검색에만, '카페' 검색엔 카페만
                 continue
             if low and not (low["latitude"] <= lat <= high["latitude"] and low["longitude"] <= lng <= high["longitude"]):
                 continue
@@ -159,6 +187,7 @@ def _hotpepper(params):
         shops = [{**s, "address": f"(가짜 주소) 오사카 난바 {s['id']}",
                   "urls": {"pc": f"https://example.com/fake-hotpepper/{s['id']}"}} for s in SHOPS if s["id"] in ids]
         return _Response({"results": {"results_available": len(shops), "shop": shops}})
+    genre_name = {"G014": "カフェ・スイーツ"}.get(params.get("genre"))
     here = (float(params["lat"]), float(params["lng"]))
     limit = RANGE_M.get(int(params.get("range", 3)), 1000)
     kw = params.get("keyword") or ""
@@ -167,6 +196,8 @@ def _hotpepper(params):
         if _meters(here, (s["lat"], s["lng"])) > limit:
             continue
         if kw and kw not in s["name"] + s["genre"]["name"]:
+            continue
+        if genre_name and s["genre"]["name"] != genre_name:
             continue
         shops.append({**s, "address": f"(가짜 주소) 오사카 난바 {s['id']}",
                       "urls": {"pc": f"https://example.com/fake-hotpepper/{s['id']}"}})

@@ -15,7 +15,8 @@ MAX_TURNS = 3                  # 기억할 최근 대화 수 (직전 요청과 �
 MAX_SESSIONS = 500             # 오래된 세션부터 지운다
 
 # Memory 요약에 들어가도 되는 칸 — 이 밖의 값은 저장하지 않는다
-ALLOWED_KEYS = {"conditions", "course", "origin", "return_point", "turns", "last_intent", "course_feasible", "updated_at"}
+ALLOWED_KEYS = {"conditions", "course", "origin", "return_point", "turns", "last_intent", "course_feasible", "updated_at",
+                "shown"}           # shown: 이 세션에서 추천한 place_id (다른 곳 추천 때 뺀다, 이름 없이 id 만)
 
 
 class SessionMemory:

@@ -90,8 +90,12 @@ def run_agent(app, user, *, now=None, location=None, session_id=None, memory_sto
             out = {"session_id": sid, "stop_reason": "recursion",
                    "answer": "처리 단계가 너무 많아 멈췄습니다(재계획 상한). 조건을 조금 바꿔 다시 요청해 주세요."}
         except Exception as e:                    # 오류 원문은 화면에 띄우지 않는다 (NF3002)
-            out = {"session_id": sid, "stop_reason": "error", "error_type": type(e).__name__,
-                   "answer": "요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요."}
+            if type(e).__name__ == "RateLimitError":   # LLM(GMS) 호출 한도 — openai 를 import 하지 않고 이름으로 본다
+                out = {"session_id": sid, "stop_reason": "llm_rate_limit", "error_type": "RateLimitError",
+                       "answer": "지금 AI 서비스 이용량이 많아 요청을 처리하지 못했습니다. 잠시 뒤 다시 요청해 주세요."}
+            else:
+                out = {"session_id": sid, "stop_reason": "error", "error_type": type(e).__name__,
+                       "answer": "요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요."}
         emit("session.end", intent=out.get("intent"), stop_reason=out.get("stop_reason"),
              error_type=out.get("error_type"), answer=str(out.get("answer") or "")[:80])
     return out

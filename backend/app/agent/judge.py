@@ -17,12 +17,86 @@ SLOT_MIN = 180                # OpenWeatherMap 예보 구간 길이 (3시간)
 JUDGE_POOL = 4                # 순서를 계산할 후보 수 (4곳이면 최대 24가지)
 EXCLUDE_TYPES = {"wholesaler"}    # 관광 후보가 아닌 유형 (설계 시험에서 도매시장이 섞였던 문제)
 
+# 영업시간 정보가 없어도 코스에 넣는 야외 명소 (11-19 결정) — 경내 · 거리 · 공원은 보통 늘 열려 있다.
+# 영업시간을 지어내지 않고 '시간 제약 없음'으로 계산하며, 답변에 그 사실을 밝힌다.
+OPEN_AIR_TYPES = [("사찰", {"buddhist_temple", "hindu_temple"}), ("신사", {"shinto_shrine"}),
+                  ("사찰 · 신사", {"place_of_worship"}),
+                  ("공원", {"park", "city_park", "national_park", "garden", "plaza"})]
+# '거리'는 Google 유형이 따로 없다 → 관광 유형만 있고 건물 안 시설 · 상점 · 식당 유형이 없는 곳 (예: 도톤보리, 나카미세도리)
+STREET_TYPES = {"tourist_attraction", "historical_landmark", "cultural_landmark", "historical_place"}
+VENUE_TYPES = {"museum", "art_gallery", "art_museum", "history_museum", "observation_deck", "store", "shopping_mall",
+               "department_store", "amusement_park", "amusement_center", "aquarium", "zoo", "market", "movie_theater",
+               "night_club", "ferris_wheel", "tourist_information_center", "restaurant", "food", "cafe", "bar",
+               "lodging", "hotel", "event_venue", "performing_arts_theater", "bowling_alley"}
+
+
+# 야외 명소가 이 시간대에 걸리면 '밤'으로 보고 현장 확인 안내를 따로 붙인다 (경내 · 공원 문이 닫혔거나 어두울 수 있음)
+NIGHT_FROM, NIGHT_TO = 18 * 60, 6 * 60
+
+
+def is_night(arrive: int, depart: int) -> bool:
+    return depart > NIGHT_FROM or arrive < NIGHT_TO
+
+
+# ── 식사를 코스 시간표에 넣기 (11-19) ─────────────────────────
+MEAL_STAY = 60                # 식사 시간 (분)
+MAX_MEALS = 2                 # 식사 후보 가게 수 (도보 시간표에 들어가는 지점 수를 줄이려고)
+# 식사 시작(가게 도착) 시각 범위. 말하지 않았으면(그냥 '식사') 영업시간 안이면 언제든
+MEAL_WINDOWS = {"breakfast": (7 * 60, 10 * 60), "lunch": (11 * 60, 14 * 60), "dinner": (17 * 60, 20 * 60 + 30)}
+MEAL_NAMES = {"breakfast": "아침", "lunch": "점심", "dinner": "저녁"}
+MEAL_FIELDS = ("shop_id", "url", "address", "genre", "budget_name")
+
+
+def meal_places(shops, *, meal_time=None, budget_krw=None, budget_jpy=None, krw_per_jpy=None):
+    """HotPepper 가게 → 코스에 넣을 식사 후보 (판단 불가인 가게는 넣지 않는다 — 값을 지어내지 않음)
+    → (후보 목록, 뺀 이유 목록)"""
+    out, skipped = [], []
+    limit = budget_jpy if budget_jpy else (budget_krw / krw_per_jpy if budget_krw and krw_per_jpy else None)
+    for s in shops or []:
+        ranges = shop_open_ranges(s.get("open_text"))
+        if not ranges:
+            skipped.append(f"{s.get('name')}: 영업시간 문자열을 해석하지 못함")
+            continue
+        if s.get("lat") is None or s.get("lng") is None:
+            skipped.append(f"{s.get('name')}: 좌표 없음")
+            continue
+        if budget_krw or budget_jpy:
+            upper = budget_upper_jpy(s.get("budget_name"))
+            if limit is None or upper is None:
+                skipped.append(f"{s.get('name')}: 예산을 비교할 수 없음")
+                continue
+            if upper > limit:
+                skipped.append(f"{s.get('name')}: 예산 상한 {upper}엔 초과")
+                continue
+        out.append({"place_id": f"hp:{s.get('id')}", "shop_id": s.get("id"), "name": s.get("name"),
+                    "types": ["restaurant"], "indoor": True, "detail_ok": True, "closed_that_day": False,
+                    "open_hours": [(min_to_hm(a), min_to_hm(b)) for a, b in ranges],
+                    "meal": True, "meal_window": MEAL_WINDOWS.get(meal_time),
+                    "lat": s.get("lat"), "lng": s.get("lng"), "url": s.get("url"), "address": s.get("address"),
+                    "genre": s.get("genre"), "budget_name": s.get("budget_name")})
+        if len(out) >= MAX_MEALS:
+            break
+    return out, skipped
+
+
+def open_air_kind(types) -> str | None:
+    """영업시간 없이도 넣을 야외 명소면 그 종류('사찰' · '신사' · '공원' · '거리'), 아니면 None"""
+    t = set(types or [])
+    for label, kinds in OPEN_AIR_TYPES:
+        if t & kinds:
+            return label
+    if t & STREET_TYPES and not t & VENUE_TYPES and not any(x.endswith("_restaurant") or x.endswith("_store") for x in t):
+        return "거리"
+    return None
+
+
 # 체류 시간 기본값 (기획서 4-2). 먼저 맞는 유형을 쓴다.
 STAY_RULES = [
     ({"museum", "art_gallery"}, 60),
     ({"market", "shopping_mall", "department_store"}, 40),
     ({"buddhist_temple", "hindu_temple", "shinto_shrine", "place_of_worship", "church"}, 30),
     ({"park", "observation_deck", "plaza"}, 20),
+    ({"cafe", "coffee_shop", "tea_house", "dessert_shop", "bakery", "ice_cream_shop"}, 30),
     ({"restaurant", "food"}, 60),
 ]
 STAY_DEFAULT = 30
@@ -59,11 +133,13 @@ def filter_candidates(places: list, now_min: int):
             reason = "상세정보를 가져오지 못함"
         elif set(p.get("types") or []) & EXCLUDE_TYPES:
             reason = "관광 후보가 아닌 유형"
+        elif p.get("open_hours") is None and open_air_kind(p.get("types")):
+            p = {**p, "open_air": open_air_kind(p.get("types"))}       # 시간 제약 없이 계산 (영업시간을 지어내지 않음)
         elif p.get("open_hours") is None:
             reason = "영업시간 정보가 없어 판단하지 않음"
         elif p.get("closed_that_day"):
             reason = "그날 휴무"
-        elif not any(hm_to_min(c) > now_min for _, c in p["open_hours"]):
+        elif not p.get("open_air") and not any(hm_to_min(c) > now_min for _, c in p["open_hours"]):
             reason = "기준 시각 이후 영업 구간이 없음"
         if reason:
             excluded.append({"place_id": p["place_id"], "name": p.get("name"), "reason": reason})
@@ -99,7 +175,11 @@ def simulate(order, *, now_min, deadline_min, origin, return_label, walks, slots
             return None, {"place_id": pid, "kind": "no_route", "detail": "도보 경로를 계산하지 못함"}
         a = t + w
         d = a + stays[pid]
-        if not _in_hours(a, d, p["open_hours"]):
+        mw = p.get("meal_window")
+        if mw and not (mw[0] <= a <= mw[1]):
+            return None, {"place_id": pid, "kind": "meal_time",
+                          "detail": f"식사 도착 {min_to_hm(a)}이 식사 시간대({min_to_hm(mw[0])}~{min_to_hm(mw[1])}) 밖"}
+        if not p.get("open_air") and not _in_hours(a, d, p["open_hours"]):
             opens = min(hm_to_min(o) for o, _ in p["open_hours"])
             kind = "not_open" if a < opens else "closes"
             hours = ", ".join(f"{o}~{c}" for o, c in p["open_hours"])
@@ -108,9 +188,12 @@ def simulate(order, *, now_min, deadline_min, origin, return_label, walks, slots
         if not p.get("indoor") and _rainy(a, d, slots):
             return None, {"place_id": pid, "kind": "rain",
                           "detail": f"{min_to_hm(a)}~{min_to_hm(d)} 강수확률 {RAIN_POP}% 이상 구간 (실외)"}
-        close = next(hm_to_min(c) for o, c in p["open_hours"] if hm_to_min(o) <= a and d <= hm_to_min(c))
+        close = None if p.get("open_air") else next(
+            hm_to_min(c) for o, c in p["open_hours"] if hm_to_min(o) <= a and d <= hm_to_min(c))
         stops.append({"place_id": pid, "name": p.get("name"), "indoor": bool(p.get("indoor")),
-                      "walk_from_prev": w, "arrive": a, "depart": d, "stay": stays[pid], "close": close})
+                      "walk_from_prev": w, "arrive": a, "depart": d, "stay": stays[pid], "close": close,
+                      "open_air": p.get("open_air"),           # 영업시간 정보 없음 — 폐장 없이 계산한 야외 명소
+                      **({"meal": True, **{k: p.get(k) for k in MEAL_FIELDS}} if p.get("meal") else {})})
         total_walk += w
         t, prev = d, pid
     w_back = walks.get((prev, return_label))
@@ -142,21 +225,49 @@ def latest_departures(course, deadline_min):
 
 # ── 판단 본체 ───────────────────────────────────────────────
 def judge(*, places, walks, slots, now_min, deadline_min, origin, return_label,
-          counts, stay_override=None):
+          counts, stay_override=None, must_any=None, meals=None):
     """후보를 걸러내고, 가능한 순서를 모두 계산해 가장 좋은 코스를 고른다.
     counts: 시도할 곳 수 (큰 수부터. 예: 범위 "2~3곳" → [3, 2], "꼭 세 곳" → [3]).
             0 은 '들르지 않고 바로 복귀' — "여기 30분 더" 뒤 남은 장소를 모두 빼야 하는지 볼 때만 쓴다
+    must_any: 이 place_id 중 적어도 1곳은 코스에 넣는다 ("중간에 카페 들르고 싶어"처럼 종류를 더해 달라고 했을 때).
+              그런 코스가 없으면 빼고 다시 계산해 must_missed=True 로 알린다 (답변에서 밝힘)
     고르는 기준: 곳 수가 많은 것 → 총 도보 시간이 짧은 것"""
+    kw = dict(places=places, walks=walks, slots=slots, now_min=now_min, deadline_min=deadline_min, origin=origin,
+              return_label=return_label, counts=counts, stay_override=stay_override)
+    # 넣어 달라고 한 것(종류 · 식사)을 모두 넣은 코스부터 → 식사 빼고 → 종류 빼고 → 둘 다 빼고
+    attempts = [(must_any, meals)]
+    if meals:
+        attempts.append((must_any, None))
+    if must_any:
+        attempts.append((None, meals))
+    if must_any and meals:
+        attempts.append((None, None))
+    for i, (mu, me) in enumerate(attempts):
+        r = _judge(**kw, must=set(mu) if mu else None, meals=me or None)
+        if r["feasible"] or i == len(attempts) - 1:
+            if r["feasible"]:
+                if must_any:
+                    r["must_met" if mu else "must_missed"] = True
+                if meals:
+                    r["meal_met" if me else "meal_missed"] = True
+            return r
+
+
+def _judge(*, places, walks, slots, now_min, deadline_min, origin, return_label, counts, stay_override, must,
+           meals=None):
     usable, excluded = filter_candidates(places, now_min)
     pool, reserve = usable[:JUDGE_POOL], usable[JUDGE_POOL:]
     stays = {p["place_id"]: (stay_override or stay_min(p.get("types"))) for p in usable}
+    stays.update({m["place_id"]: MEAL_STAY for m in meals or []})
 
     failures, kinds, tried, why = {}, set(), 0, {}
     for k in counts:
         if k > len(pool) or k < 0:
             continue
         best = None
-        for order in permutations(pool, k):
+        for order in _orders(pool, k, meals):
+            if must and not any(p["place_id"] in must for p in order):   # 더해 달라고 한 종류가 없는 순서는 건너뜀
+                continue
             tried += 1
             course, fail = simulate(order, now_min=now_min, deadline_min=deadline_min, origin=origin,
                                     return_label=return_label, walks=walks, slots=slots, stays=stays)
@@ -187,9 +298,21 @@ def judge(*, places, walks, slots, now_min, deadline_min, origin, return_label,
             "short_of_candidates": not any(0 <= k <= len(pool) for k in counts)}
 
 
+def _orders(pool, k, meals):
+    """방문 순서들. 식사가 있으면 장소 k곳 순서마다 식사 1곳을 모든 자리(앞 · 사이 · 끝)에 끼운다"""
+    for order in permutations(pool, k):
+        if not meals:
+            yield order
+            continue
+        for m in meals:
+            for pos in range(k + 1):
+                yield order[:pos] + (m,) + order[pos:]
+
+
 def _fmt_course(c):
     return {"stops": [{**s, "arrive": min_to_hm(s["arrive"]), "depart": min_to_hm(s["depart"]),
-                       "close": min_to_hm(s["close"]),
+                       "close": min_to_hm(s["close"]) if s["close"] is not None else None,
+                       "night": bool(s.get("open_air")) and is_night(s["arrive"], s["depart"]),
                        "latest_depart": min_to_hm(s["latest_depart"])} for s in c["stops"]],
             "walk_back": c["walk_back"], "return_arrive": min_to_hm(c["return_arrive"]),
             "total_walk": c["total_walk"]}

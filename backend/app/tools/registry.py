@@ -6,7 +6,7 @@
 from .base import Tool
 from .common import AREA_SCHEMA, COORD_SCHEMA
 from .exchange import get_jpy_rate
-from .hotpepper import RANGE_CODE, search_restaurants
+from .hotpepper import GENRES, RANGE_CODE, search_restaurants
 from .places import get_spot_detail, search_spots
 from .routes import get_walking_times
 from .weather import get_weather
@@ -22,7 +22,9 @@ TOOLS = {t.name: t for t in [
                          "lat": COORD_SCHEMA, "lng": COORD_SCHEMA,
                          "query": {"type": "string", "description": "예: 관광 명소, 사찰, 박물관, 쇼핑", "default": "관광 명소"},
                          "radius_km": {"type": "number", "minimum": 0.3, "maximum": 2.0, "default": 1.0},
-                         "indoor_only": {"type": "boolean", "default": False}}},
+                         "indoor_only": {"type": "boolean", "default": False},
+                         "exclude_food": {"type": "boolean", "default": True,
+                                          "description": "식당 · 장보기 가게를 후보에서 뺀다. 복귀 지점을 찾을 때는 false"}}},
          func=search_spots),
     Tool(name="get_spot_detail",
          description="코스에 넣을 후보가 그날 몇 시에 여는지, 휴무인지 확인해야 할 때 부른다. "
@@ -46,7 +48,12 @@ TOOLS = {t.name: t for t in [
                          "return_point": {"description": "복귀 지점. place_id(예: search_spots로 찾은 역) 또는 {lat, lng}. 현재 위치와 같으면 생략",
                                           "anyOf": [{"type": "string"},
                                                     {"type": "object", "properties": {"lat": {"type": "number"}, "lng": {"type": "number"}},
-                                                     "required": ["lat", "lng"]}]}}},
+                                                     "required": ["lat", "lng"]}]},
+                         "extra_points": {"description": "place_id 가 없는 지점(예: HotPepper 식당)을 이름표와 좌표로. 코스에 식사를 넣을 때",
+                                          "type": "array", "items": {"type": "object",
+                                                                     "properties": {"label": {"type": "string"},
+                                                                                    "lat": {"type": "number"}, "lng": {"type": "number"}},
+                                                                     "required": ["label", "lat", "lng"]}}}},
          func=get_walking_times),
     Tool(name="search_restaurants",
          description="코스에 식사를 넣어야 할 때 그 주변 식당을 찾는다. search_spots가 준 lat, lng나 현재 위치를 넘긴다. "
@@ -55,7 +62,9 @@ TOOLS = {t.name: t for t in [
                      "properties": {
                          "lat": {"type": "number"}, "lng": {"type": "number"},
                          "keyword": {"type": "string", "description": "일본어 키워드 권장 (예: 居酒屋, ラーメン)"},
-                         "radius_m": {"type": "integer", "enum": list(RANGE_CODE), "default": 1000}},
+                         "radius_m": {"type": "integer", "enum": list(RANGE_CODE), "default": 1000},
+                         "genre": {"type": "string", "enum": list(GENRES),
+                                   "description": "G014 = 카페 · 디저트. 카페 · 디저트 가게를 원할 때만"}},
                      "required": ["lat", "lng"]},
          func=search_restaurants),
     Tool(name="get_weather",

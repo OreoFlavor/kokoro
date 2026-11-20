@@ -97,8 +97,8 @@ def main():
               for x in stops) and s["judged"]["course"]["return_arrive"] in s["answer"],
           "응답의 시각(도착 · 출발 · 늦어도 출발 · 복귀)이 판단 계산 값과 일치")
     check(s["conditions"]["duration_min"] is None, "말하지 않은 남은 시간(duration)이 채워지지 않음")
-    check(any("영업시간 정보가 없어" in e["reason"] for e in s["judged"]["excluded"]),
-          "영업시간 없는 가짜 공원 D는 판단하지 않고 제외 사유를 남김")
+    check(any(e["name"] == "가짜 갤러리 F" and "영업시간 정보가 없어" in e["reason"] for e in s["judged"]["excluded"]),
+          "영업시간 없는 실내 시설(가짜 갤러리 F)은 판단하지 않고 제외 사유를 남김")
     check("근거:" in s["answer"], "응답에 근거 Tool 결과가 있음")
     names = [x["tool"] for x in real_calls(s)]
     check(names.index("search_spots") < names.index("get_spot_detail") < names.index("get_walking_times"),

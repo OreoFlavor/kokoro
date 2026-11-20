@@ -20,7 +20,7 @@ def fake_analyze(user: str, now, has_location: bool, memory=None) -> dict:
            "use_location": False, "return_place": None, "return_time": None, "duration_min": None,
            "count_min": None, "count_max": None, "count_exact": False, "kinds": [], "indoor_only": False,
            "include_meal": False, "meal_keyword": None, "budget_krw": None, "budget_jpy": None,
-           "follow_up": False, "extend_min": None}
+           "follow_up": False, "extend_min": None, "kinds_mode": "only"}
     out["follow_up"] = bool(memory) and bool(re.search(r"같은 조건|그대로|대신|바꿔|더 있을|만\s", text))
     if m := re.search(r"(\d+)\s*분\s*더", text):
         out["extend_min"] = int(m.group(1))
@@ -49,6 +49,8 @@ def fake_analyze(user: str, now, has_location: bool, memory=None) -> dict:
         out["count_min"] = out["count_max"] = n
         out["count_exact"] = True
     out["indoor_only"] = bool(re.search(r"실내", text))
+    out["kinds"] = [k for k in ("공원", "카페", "소품샵", "쇼핑", "박물관", "시장", "전망대", "사찰", "신사") if k in text]
+    out["kinds_mode"] = "add" if re.search(r"도\s|중간에|들르|들러|끼워|추가", text) else "only"
     out["include_meal"] = bool(re.search(r"저녁|점심|식사|밥", text))
     if m := re.search(r"(\d+)\s*만\s*원", text):
         out["budget_krw"] = int(m.group(1)) * 10000

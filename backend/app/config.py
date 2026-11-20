@@ -49,9 +49,20 @@ WORKER_MAX_RETRY = _int("WORKER_MAX_RETRY", 2)     # 심화 F3021 Worker 재시�
 TOOL_CACHE_TTL_SEC = _int("TOOL_CACHE_TTL_SEC", 3600)   # 응답 캐시 유효 시간. 0이면 끔 (HotPepper 이용 조건: 24시간 안에 갱신)
 TOOL_TIMEOUT_SEC = _int("TOOL_TIMEOUT_SEC", 15)    # 외부 API 한 번의 대기 시간 (1일차 tools.py 의 Google 15초 · 그 밖 10초 중 긴 쪽)
 
+# ── 후보 고르기 ──────────────────────────────────────────────
+# 검색 순서(관련도)는 그대로 두되, 평점이나 리뷰 수가 이 값보다 낮은(또는 모르는) 곳은 뒤로 보낸다
+SPOT_MIN_RATING = float(os.getenv("SPOT_MIN_RATING", "3.5"))
+SPOT_MIN_REVIEWS = _int("SPOT_MIN_REVIEWS", 100)
+# 리뷰가 이만큼 넘는 '인기 장소'는 종류마다 1곳만 맨 앞으로 당긴다 (예: 센소지 10만 · 카미나리몬 3.9만 · 신주쿠 교엔 4.6만)
+SPOT_POPULAR_REVIEWS = _int("SPOT_POPULAR_REVIEWS", 10000)
+
 # ── 저장소 (SQLite) ─────────────────────────────────────────
 # 기본은 backend/planner.db. 시험은 임시 파일을 따로 쓴다.
 DB_PATH = os.getenv("DB_PATH", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "planner.db"))
+
+# ── 시연 · 화면 개발용 가짜 모드 (.env 에 1 을 넣으면 켜짐. 제출 동작은 0) ──
+FAKE_TOOLS = os.getenv("FAKE_TOOLS", "0") == "1"   # 외부 API 대신 가짜 응답 (할당량 · 키 없이 화면 확인)
+FAKE_LLM = os.getenv("FAKE_LLM", "0") == "1"       # GMS 대신 가짜 LLM
 
 # ── 서버 ────────────────────────────────────────────────────
 CORS_ORIGINS = ["http://localhost:5500", "http://127.0.0.1:5500"]   # frontend 를 띄우는 주소
