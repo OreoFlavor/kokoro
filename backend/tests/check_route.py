@@ -77,6 +77,12 @@ def main():
           and near((out["points"][2]["lat"], out["points"][2]["lng"]), (shop["lat"], shop["lng"])),
           "좌표: Google 은 Place Details location, HotPepper 는 가게 좌표")
     check(out["points"][2]["url"] and out["points"][0]["url"] is None, "식당만 HotPepper 링크")
+    p3 = out["points"][2]
+    print("   식당 정보:", {k: p3[k] for k in ("genre", "genre_code", "budget_code", "budget_name")})
+    check(p3["genre"] == "居酒屋" and p3["genre_code"] == "G001" and p3["budget_code"] == "B003"
+          and p3["budget_name"] == "3001～4000円", "식당은 장르(원문 · 코드) · 예산 구간도 (결정 12)")
+    check(all(out["points"][k][f] is None for k in (0, 1) for f in ("genre", "genre_code", "budget_code", "budget_name")),
+          "Google 장소에는 식당 정보 칸이 비어 있다")
     path = decode_polyline(out["path"] or "")
     check(len(path) >= 2 and near(path[0], spot(fake_mode.MUSEUM_ID)) and near(path[-1], (shop["lat"], shop["lng"])),
           "path 는 인코딩 폴리라인이고 1번 장소 → 마지막 장소")
@@ -189,6 +195,34 @@ def main():
     detail = c.get(f"/api/plans/{e['plan_id']}?names=true").json()
     check(detail["origin"]["name"] == "출발 위치 (현재 위치)" and detail["return_point"]["name"] == "가짜 난바역"
           and not detail.get("names_warning"), "계획 상세(names=true)에도 출발 · 복귀 지점 이름")
+
+    # ── 9) 식당 정보 — 예산이 없는 가게 · 가게 조회 실패 (결정 12) ─────────────
+    print("\n[9] 예산 없는 식당 · HotPepper 키가 틀림")
+    g = c.post("/api/plans", json=plan("카페 들름", "13:00", "15:00", day="2026-12-28", items=[
+        item(fake_mode.MUSEUM_ID, "13:10", "13:40"),
+        item("J_FAKE_003", "13:50", "14:30", source="hotpepper", kind="restaurant")])).json()
+    out = c.get(f"/api/plans/{g['plan_id']}/route").json()
+    cafe = out["points"][1]
+    detail = c.get(f"/api/plans/{g['plan_id']}?names=true").json()["items"][1]
+    print("   카페:", {k: cafe[k] for k in ("genre", "genre_code", "budget_code", "budget_name", "url")})
+    check(cafe["genre"] == "カフェ・スイーツ" and cafe["genre_code"] == "G014" and cafe["url"]
+          and cafe["budget_code"] is None and cafe["budget_name"] is None,
+          "예산이 없는 가게는 예산 칸만 None (화면은 원화를 숨김)")
+    check(all(detail[k] == cafe[k] for k in ("genre", "genre_code", "budget_code", "budget_name", "url")),
+          "계획 상세(names=true)와 지도가 같은 식당 정보")
+    tool_base.clear_cache()
+    os.environ[config.HOTPEPPER_KEY_NAME] = "WRONG-KEY"
+    r = c.get(f"/api/plans/{g['plan_id']}/route")
+    rd = c.get(f"/api/plans/{g['plan_id']}?names=true")
+    os.environ[config.HOTPEPPER_KEY_NAME] = fake_mode.FAKE_KEY
+    cafe, detail = r.json()["points"][1], rd.json()["items"][1]
+    check(r.status_code == 200 and rd.status_code == 200
+          and all(x[k] is None for x in (cafe, detail) for k in ("genre", "genre_code", "budget_name", "url"))
+          and rd.json()["names_warning"], "가게 조회가 실패해도 200, 식당 정보 칸만 비우고 안내")
+    check("WRONG-KEY" not in r.text + rd.text, "응답에 키가 없음 (NF3002)")
+    with sqlite3.connect(DB) as con:
+        dump = " ".join(str(v) for t in ("plans", "plan_items") for row in con.execute(f"SELECT * FROM {t}") for v in row)
+    check(not any(w in dump for w in ("カフェ", "居酒屋", "G014", "円", "fake-hotpepper")), "DB 에 장르 · 예산 · 링크가 없다")
 
     print("\n모든 확인 통과")
 

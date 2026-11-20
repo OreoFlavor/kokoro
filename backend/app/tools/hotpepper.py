@@ -54,6 +54,8 @@ def search_restaurants(lat: float, lng: float, keyword: str | None = None, radiu
         return fail("NO_DATA", "주변에 조건에 맞는 식당이 없습니다.")
     return ok({"shops": [{                            # 판단에 쓸 값만
         "id": s.get("id"), "name": s.get("name"), "genre": (s.get("genre") or {}).get("name"),
+        # 장르 코드 — 화면이 한국어 장르 이름표(frontend/js/labels.js GENRE_KO)를 찾는 열쇠. 원문 genre 는 그대로 둔다 (결정 11)
+        "genre_code": (s.get("genre") or {}).get("code") or None,
         # 가게 소개 문구(일본어 원문) — 화면 한 줄 설명용. 판단에는 쓰지 않는다
         "catch": s.get("catch") or (s.get("genre") or {}).get("catch") or None,
         "open_text": s.get("open") or None,           # 자유 형식 문자열 — 판단 단계에서 파싱
@@ -90,9 +92,17 @@ def get_shop_names(shop_ids: list[str]):
     return ok({"names": {s.get("id"): s.get("name") for s in shops},
                # 한 줄 설명용 소개 문구 (같은 호출에 들어 있다 — 추가 호출 없음)
                "catches": {s.get("id"): s.get("catch") or (s.get("genre") or {}).get("catch") or None for s in shops},
-               # 지도 화면용 (같은 호출) — 저장하지 않는다
-               "shops": {s.get("id"): {"name": s.get("name"), "lat": _num(s.get("lat")), "lng": _num(s.get("lng")),
-                                       "url": (s.get("urls") or {}).get("pc")} for s in shops}})
+               # 계획 상세 · 지도 화면용 (같은 호출) — 저장하지 않는다.
+               # 장르(원문 이름 · 코드)와 예산 구간은 화면의 장르 표시 · 원화 어림값용 (화면설계서 16절 결정 12)
+               "shops": {s.get("id"): _shop_view(s) for s in shops}})
+
+
+def _shop_view(s: dict) -> dict:
+    genre, budget = s.get("genre") or {}, s.get("budget") or {}
+    return {"name": s.get("name"), "lat": _num(s.get("lat")), "lng": _num(s.get("lng")),
+            "url": (s.get("urls") or {}).get("pc"),
+            "genre": genre.get("name") or None, "genre_code": genre.get("code") or None,
+            "budget_code": budget.get("code") or None, "budget_name": budget.get("name") or None}
 
 
 def _num(v):

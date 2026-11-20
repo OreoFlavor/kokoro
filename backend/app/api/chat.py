@@ -17,7 +17,9 @@ from .. import config
 from ..agent import make_graph, run_agent
 from ..agent.judge import hm_to_min
 from ..events import BUS, collect
+from ..jpy_rate import display_rate, remember, view
 from ..place_summary import shop_summary, spot_summary
+from ..plan_route import walking_path
 from ..schemas import ChatIn, ChatOut, PlanIn
 from ..tools.common import JST
 
@@ -66,8 +68,19 @@ def _course(s: dict) -> dict | None:
     stops = [{**st, "summary": shop_summary(st.get("catch")) if st.get("meal") else
               spot_summary(*(info.get(st["place_id"], {}).get(k) for k in ("types", "rating", "reviews")))}
              for st in c.get("stops") or []]
+    origin_point, end_point = _map_point(s.get("origin")), _map_point(ret)
     return {**c, "stops": stops, "return_point": ret.get("name"),
-            "origin_point": _map_point(s.get("origin")), "end_point": _map_point(ret)}
+            "origin_point": origin_point, "end_point": end_point,
+            "path": _path([origin_point, *stops, end_point])}
+
+
+def _path(points: list) -> str | None:
+    """메인 지도 실제 도보 경로 (16절 결정 7). 어떤 실패도 대화 응답을 깨뜨리지 않는다 — None 이면 화면은 회색 점선 (NF3003)"""
+    try:
+        return walking_path(points)
+    except Exception as e:
+        log.warning("코스 경로 조회 실패: %s", type(e).__name__)
+        return None
 
 
 def _map_point(p: dict | None) -> dict | None:
@@ -88,9 +101,22 @@ def _excluded(s: dict) -> list[dict]:
 
 def _shops(s: dict) -> list[dict]:
     return [{"name": x.get("name"), "status": x.get("status"), "reasons": x.get("reasons") or [],
-             "address": x.get("address"), "url": x.get("url"), "genre": x.get("genre"), "budget": x.get("budget_name"),
+             "address": x.get("address"), "url": x.get("url"), "genre": x.get("genre"), "genre_code": x.get("genre_code"), "budget": x.get("budget_name"),
              "summary": shop_summary(x.get("catch"))}
             for x in s.get("shops") or []]
+
+
+def _jpy_rate(s: dict, course: dict | None, shops: list[dict]) -> dict | None:
+    """식당(shops 또는 코스의 식사 장소)이 있는 응답이면 화면 원화 어림값용 환율 (16절 결정 10).
+    Agent 가 예산 판단에 쓰려고 이미 받았으면 그 값을 쓰고, 아니면 따로 조회한다(날짜 단위 캐시).
+    실패하면 None — 대화 응답은 그대로 (NF3003)"""
+    has_meal = any(st.get("meal") for st in (course or {}).get("stops") or [])
+    if not (shops or has_meal):
+        return None
+    if s.get("rate"):
+        remember(s["rate"])
+        return view(s["rate"])
+    return display_rate()
 
 
 def _status(s: dict) -> str:
@@ -164,15 +190,17 @@ def chat(req: ChatIn):
         s = run_agent(app, req.message, now=now_iso, location=location, session_id=sid, emit=BUS.emit)
     trace = [{k: m[k] for k in ("seq", "ts", "event", "payload")} for m in events]
     try:                                           # 형식 검사까지 여기서 — 밖에서 실패하면 500 이 된다
+        course, shops = _course(s), _shops(s)
         return ChatOut(**{
             "session_id": sid, "status": _status(s), "intent": s.get("intent"),
             "answer": str(s.get("answer") or ""),
-            "course": _course(s), "excluded": _excluded(s), "shops": _shops(s),
+            "course": course, "excluded": _excluded(s), "shops": shops,
             "trace": trace, "replan_points": [m["seq"] for m in trace if m["event"] == "replan"],
             "warnings": list(s.get("notes") or []),
             "tool_errors": [{"tool": e.get("tool", ""), "code": e.get("code", ""), "message": e.get("message", "")}
                             for e in s.get("tool_errors") or []],
             "setup_hint": _setup_hint(s), "plan_draft": _plan_draft(s, now_iso, sid),
+            "jpy_rate": _jpy_rate(s, course, shops),
         })
     except Exception as e:                         # 응답 조립이 실패해도 500 대신 안내 (오류 원문은 숨김)
         log.warning("chat 응답 조립 실패: %s", type(e).__name__)

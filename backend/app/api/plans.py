@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException
 
 from .. import store
 from ..place_names import attach_names
+from ..jpy_rate import display_rate
 from ..plan_route import build_route
 from ..schemas import PlanBrief, PlanIn, PlanOut, PlanRoute, PlanSaved
 
@@ -36,7 +37,9 @@ def get_plan(plan_id: int, names: bool = False):
     plan = store.get_plan(plan_id)
     if plan is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
-    return attach_names(plan) if names else plan
+    if not names:
+        return plan
+    return {**attach_names(plan), "jpy_rate": _rate_if_shops(plan)}
 
 
 @router.get("/{plan_id}/route", response_model=PlanRoute)
@@ -44,7 +47,14 @@ def get_plan_route(plan_id: int):
     plan = store.get_plan(plan_id)
     if plan is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
-    return build_route(plan)
+    return {**build_route(plan), "jpy_rate": _rate_if_shops(plan)}
+
+
+def _rate_if_shops(plan: dict) -> dict | None:
+    """식당이 있는 계획이면 화면 원화 어림값용 환율 (결정 10, 날짜 단위 캐시 — 상세 · 지도를 연달아 열어도 ECOS 1회)"""
+    if any(it["source"] == "hotpepper" for it in plan.get("items") or []):
+        return display_rate()
+    return None
 
 
 @router.put("/{plan_id}", response_model=PlanSaved)

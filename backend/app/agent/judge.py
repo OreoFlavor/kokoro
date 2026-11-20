@@ -44,7 +44,7 @@ MAX_MEALS = 2                 # 식사 후보 가게 수 (도보 시간표에 �
 # 식사 시작(가게 도착) 시각 범위. 말하지 않았으면(그냥 '식사') 영업시간 안이면 언제든
 MEAL_WINDOWS = {"breakfast": (7 * 60, 10 * 60), "lunch": (11 * 60, 14 * 60), "dinner": (17 * 60, 20 * 60 + 30)}
 MEAL_NAMES = {"breakfast": "아침", "lunch": "점심", "dinner": "저녁"}
-MEAL_FIELDS = ("shop_id", "url", "address", "genre", "budget_name", "catch")
+MEAL_FIELDS = ("shop_id", "url", "address", "genre", "genre_code", "budget_name", "catch")
 
 
 def meal_places(shops, *, meal_time=None, budget_krw=None, budget_jpy=None, krw_per_jpy=None):
@@ -73,7 +73,8 @@ def meal_places(shops, *, meal_time=None, budget_krw=None, budget_jpy=None, krw_
                     "open_hours": [(min_to_hm(a), min_to_hm(b)) for a, b in ranges],
                     "meal": True, "meal_window": MEAL_WINDOWS.get(meal_time),
                     "lat": s.get("lat"), "lng": s.get("lng"), "url": s.get("url"), "address": s.get("address"),
-                    "genre": s.get("genre"), "budget_name": s.get("budget_name"), "catch": s.get("catch")})
+                    "genre": s.get("genre"), "genre_code": s.get("genre_code"),
+                    "budget_name": s.get("budget_name"), "catch": s.get("catch")})
         if len(out) >= MAX_MEALS:
             break
     return out, skipped
@@ -375,6 +376,7 @@ def judge_shops(shops, *, at_min, budget_krw=None, budget_jpy=None, krw_per_jpy=
             elif upper * krw_per_jpy > budget_krw:
                 status, reasons = "불가", reasons + [f"예산 상한 {upper}엔 ≈ {round(upper * krw_per_jpy):,}원 > {budget_krw:,}원"]
         out.append({"name": s.get("name"), "address": s.get("address"), "url": s.get("url"),
-                    "genre": s.get("genre"), "budget_name": s.get("budget_name"), "catch": s.get("catch"),
+                    "genre": s.get("genre"), "genre_code": s.get("genre_code"),
+                    "budget_name": s.get("budget_name"), "catch": s.get("catch"),
                     "status": status, "reasons": reasons})
     return out

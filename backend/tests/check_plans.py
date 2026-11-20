@@ -79,11 +79,23 @@ def main():
     check(n["items"][0]["summary"] and "박물관" in n["items"][0]["summary"] and n["items"][2]["summary"] == "(가짜) 難波駅すぐ 名物串カツ",
           "names=true → 한 줄 설명도 같은 호출로 (Google 유형 · HotPepper 가게 소개 문구)")
     check(all(i.get("summary") is None for i in d["items"]), "기본 상세에는 한 줄 설명도 없다 (저장하지 않음)")
+    shop = n["items"][2]
+    print("   식당 정보:", {k: shop[k] for k in ("genre", "genre_code", "budget_code", "budget_name", "url")})
+    check(shop["genre"] == "居酒屋" and shop["genre_code"] == "G001" and shop["budget_code"] == "B003"
+          and shop["budget_name"] == "3001～4000円" and shop["url"].endswith("/J_FAKE_001"),
+          "names=true → 식당은 장르(원문 · 코드) · 예산 구간 · 링크도 같은 호출로 (결정 12)")
+    check(all(i[k] is None for i in n["items"][:2] for k in ("genre", "genre_code", "budget_code", "budget_name", "url")),
+          "Google 장소에는 식당 정보 칸이 비어 있다")
+    check(all(i.get(k) is None for i in d["items"] for k in ("genre", "budget_name", "url")),
+          "기본 상세에는 식당 정보도 없다 (저장하지 않음)")
     with sqlite3.connect(DB) as con:
         cols = [r[1] for t in ("plans", "plan_items") for r in con.execute(f"PRAGMA table_info({t})")]
         dump = " ".join(str(v) for t in ("plans", "plan_items") for row in con.execute(f"SELECT * FROM {t}") for v in row)
     check(not set(cols) & {"name", "address"}, f"plans · plan_items 에 이름 · 주소 칸이 없다: {cols}")
     check(not any(w in dump for w in ("가짜 미술관", "가짜 시장", "가짜 이자카야", "주소")), "DB 내용에 장소 이름 · 주소가 없다")
+    check(not set(cols) & {"genre", "genre_code", "budget_code", "budget_name", "url"}
+          and not any(w in dump for w in ("居酒屋", "G001", "B003", "4000円", "fake-hotpepper")),
+          "DB 에 식당 장르 · 예산 · 링크를 남기지 않는다 (NF3007)")
     bad = c.post("/api/plans", json=plan("이름 실패", "09:00", "10:00", day="2026-12-22",
                                          items=[{"place_id": "NO_SUCH_PLACE", "arrive": "09:10", "depart": "09:30"}])).json()
     r = c.get(f"/api/plans/{bad['plan_id']}?names=true")

@@ -35,6 +35,12 @@ class PlanItemOut(PlanItemIn):
     seq: int
     name: str | None = None        # 저장하지 않는다. names=true 로 조회할 때만 채운다
     summary: str | None = None     # 한 줄 설명 (저장하지 않음, names=true 일 때만). Google: 유형 · 실내/야외, HotPepper: 가게 소개 문구
+    # 식당(source=hotpepper)만, names=true 일 때 가게 id 로 다시 조회 (저장하지 않음, 화면설계서 16절 결정 12)
+    genre: str | None = None        # HotPepper 장르 이름 원문 (일본어, 예: ラーメン)
+    genre_code: str | None = None   # 장르 코드 (예: G013) — 화면의 한국어 장르 이름표용
+    budget_code: str | None = None  # 예산 구간 코드 (예: B001)
+    budget_name: str | None = None  # 예산 구간 (예: 1001～1500円) — 화면이 원화 어림값을 계산
+    url: str | None = None          # HotPepper 가게 페이지
 
 
 class PlanPoint(BaseModel):
@@ -100,6 +106,13 @@ class PlanBrief(BaseModel):
     updated_at: datetime | None = None
 
 
+class JpyRate(BaseModel):
+    """화면 원화 어림값용 환율 (16절 결정 10). 원화 계산(엔 구간 × krw_per_jpy)은 화면이 한다"""
+    krw_per_jpy: float               # 1엔당 원 (ECOS 100엔 기준 값 / 100)
+    used_date: date                  # 실제로 쓴 고시일
+    estimated: bool = False          # 오늘 값이 없어 가장 가까운 앞 영업일 값을 썼으면 True
+
+
 class PlanOut(BaseModel):
     plan_id: int
     title: str
@@ -114,6 +127,7 @@ class PlanOut(BaseModel):
     created_at: datetime
     updated_at: datetime | None = None
     names_warning: str | None = None     # 이름 다시 조회가 실패했을 때 안내 (계획 자체는 그대로 보여 준다)
+    jpy_rate: JpyRate | None = None      # names=true 이고 식당이 있을 때만. 못 받으면 None → 화면은 원화를 숨김
 
 
 class PlanSaved(PlanOut):
@@ -141,6 +155,11 @@ class RoutePoint(BaseModel):
     arrive: str
     depart: str
     url: str | None = None             # HotPepper 가게 페이지 (Google 장소는 None)
+    # 식당만 (Google 장소는 None) — 다시 조회한 값, 저장하지 않음 (화면설계서 16절 결정 12)
+    genre: str | None = None           # 장르 이름 원문 (일본어)
+    genre_code: str | None = None      # 장르 코드 (예: G013)
+    budget_code: str | None = None     # 예산 구간 코드 (예: B001)
+    budget_name: str | None = None     # 예산 구간 (예: 1001～1500円)
 
 
 class RouteLeg(BaseModel):
@@ -168,6 +187,7 @@ class PlanRoute(BaseModel):
     path: str | None = None            # Compute Routes 인코딩 폴리라인. 그리지 못하면 None → 화면은 직선 점선
     legs: list[RouteLeg] = []          # 좌표가 있는 장소끼리의 구간 (path 가 None 이면 빈 목록)
     warnings: list[str] = []
+    jpy_rate: JpyRate | None = None    # 식당이 있을 때만 (화면 원화 어림값용, 결정 10). 못 받으면 None
 
 
 # ── 대화 (POST /api/chat) ─────────────────────────────────────
@@ -201,7 +221,8 @@ class Stop(BaseModel):
     shop_id: str | None = None
     url: str | None = None
     address: str | None = None
-    genre: str | None = None
+    genre: str | None = None         # 식사: 장르 이름 원문 (일본어)
+    genre_code: str | None = None    # 식사: 장르 코드 — 화면의 한국어 이름표용 (결정 11)
     budget_name: str | None = None
     lat: float | None = None         # 화면 지도 마커용. 응답에만 싣고 저장하지 않는다 (Google 약관 14.3 · NF3007)
     lng: float | None = None
@@ -222,6 +243,8 @@ class Course(BaseModel):
     return_point: str | None = None          # 복귀 지점 이름 (기존 칸 그대로)
     origin_point: MapPoint | None = None     # 출발 지점 (현재 위치 · 지역 중심 · 복귀 지점)
     end_point: MapPoint | None = None        # 복귀 지점 좌표
+    path: str | None = None                  # 메인 지도 실제 도보 경로 (Compute Routes 인코딩 폴리라인, 출발 → 장소 → 복귀).
+                                             # 좌표 2곳 미만 · 경유지 10곳 초과 · 실패면 None → 화면은 회색 점선. 저장하지 않음 (결정 7)
 
 
 class Excluded(BaseModel):
@@ -238,7 +261,8 @@ class Shop(BaseModel):
     reasons: list[str] = []
     address: str | None = None
     url: str | None = None
-    genre: str | None = None
+    genre: str | None = None         # 장르 이름 원문 (일본어) — 바꾸지 않는다
+    genre_code: str | None = None    # 장르 코드 (예: G013) — 화면이 GENRE_KO 로 한국어 이름을 옆에 덧붙임 (결정 11)
     budget: str | None = None
     summary: str | None = None       # HotPepper 가게 소개 문구 (일본어 원문). 없으면 None
 
@@ -270,6 +294,7 @@ class ChatOut(BaseModel):
     tool_errors: list[ToolError] = []
     setup_hint: str | None = None    # API 키 누락 등 설정 안내 (키 값 · 오류 원문은 넣지 않는다, NF3002)
     plan_draft: PlanIn | None = None  # 코스를 그대로 POST /api/plans 로 보낼 수 있는 초안 (place_id 만)
+    jpy_rate: JpyRate | None = None   # 식당(shops · 코스의 식사)이 있을 때 화면 원화 어림값용 환율 (결정 10). 못 받으면 None
 
 
 # ── 화면 설정 (GET /api/config) ─────────────────────────────

@@ -17,7 +17,10 @@ _PLACE = Tool("get_place_name", "계획 화면 표시용 이름 · 좌표", {}, 
 _SHOPS = Tool("get_shop_names", "계획 화면 표시용 가게 정보", {}, get_shop_names)
 _ROUTE = Tool("get_walking_route", "계획 지도용 도보 경로", {}, get_walking_route)
 
-ROUTE_FAIL = "실제 도보 경로를 불러오지 못해 순서만 직선으로 표시했습니다."
+# 계획 상세 · 지도에 싣는 식당 정보 (get_shop_names 의 shops 값, 화면설계서 16절 결정 12)
+SHOP_FIELDS = ("url", "genre", "genre_code", "budget_code", "budget_name")
+
+ROUTE_FAIL ="실제 도보 경로를 불러오지 못해 순서만 직선으로 표시했습니다."
 REASONS = {
     "INVALID_KEY": "Google 경로 API 키 설정을 확인해 주세요.",
     "RATE_LIMIT": "Google 경로 API 호출 한도에 닿았습니다. 잠시 뒤 다시 열어 주세요.",
@@ -42,6 +45,19 @@ def _endpoint(pt: dict | None, seq: int, area: str | None, info: dict) -> dict |
             "lat": d.get("lat"), "lng": d.get("lng")}
 
 
+def walking_path(points: list[dict | None]) -> str | None:
+    """대화 응답 메인 지도용 도보 경로 (16절 결정 7 · 작업 D) — 인코딩 폴리라인 또는 None.
+    points 는 순서대로 출발 → 장소들 → 복귀. 좌표가 없는 지점은 건너뛴다.
+    좌표 2곳 미만 · 경유지 10곳 초과(Essentials 등급 유지 — 부르지 않음) · 실패면 None. 응답에만 싣고 저장하지 않는다(19.3).
+    _ROUTE.run() 의 1시간 응답 캐시를 계획 지도와 함께 쓴다(같은 코스를 다시 보면 호출 0회)"""
+    located = [{"lat": p["lat"], "lng": p["lng"]} for p in points
+               if p and p.get("lat") is not None and p.get("lng") is not None]
+    if len(located) < 2 or len(located) - 2 > MAX_INTERMEDIATES:
+        return None
+    out = _ROUTE.run(points=located)
+    return out["data"].get("polyline") if out["ok"] else None
+
+
 def build_route(plan: dict) -> dict:
     items = sorted(plan.get("items") or [], key=lambda it: it["seq"])
     warnings: list[str] = []
@@ -61,10 +77,12 @@ def build_route(plan: dict) -> dict:
     points = []
     for it in items:
         d = info.get(it["place_id"]) or {}
+        shop = it["source"] == "hotpepper"
         points.append({"seq": it["seq"], "place_id": it["place_id"], "source": it["source"], "kind": it["kind"],
                        "name": d.get("name"), "lat": d.get("lat"), "lng": d.get("lng"),
                        "arrive": it["arrive"], "depart": it["depart"],
-                       "url": d.get("url") if it["source"] == "hotpepper" else None})
+                       # 식당만: 링크 · 장르 · 예산 구간 (같은 가게 조회에 들어 있음 — 추가 호출 없음, 결정 12)
+                       **{k: d.get(k) if shop else None for k in SHOP_FIELDS}})
 
     origin = _endpoint(plan.get("origin"), 0, plan.get("area"), info)
     ret = _endpoint(plan.get("return_point"), len(items) + 1, plan.get("area"), info)

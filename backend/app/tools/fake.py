@@ -67,15 +67,15 @@ RATINGS = {MUSEUM_ID: (4.3, 1200), MARKET_ID: (4.1, 850), TOWER_ID: (4.4, 3100),
            WHOLESALE_ID: (4.0, 3385), CAFE_ID: (4.5, 900)}
 
 SHOPS = [
-    {"id": "J_FAKE_001", "name": "가짜 이자카야 가", "genre": {"name": "居酒屋"}, "catch": "(가짜) 難波駅すぐ 名物串カツ",
+    {"id": "J_FAKE_001", "name": "가짜 이자카야 가", "genre": {"code": "G001", "name": "居酒屋"}, "catch": "(가짜) 難波駅すぐ 名物串カツ",
      "lat": 34.6662, "lng": 135.5022,
      "open": "月～日: 17:00～翌0:00", "close": "無休",
      "budget": {"code": "B003", "name": "3001～4000円", "average": "3500円"}},
-    {"id": "J_FAKE_002", "name": "가짜 라멘 나", "genre": {"name": "ラーメン", "catch": "(가짜) 濃厚スープの一杯"}, "catch": "",
+    {"id": "J_FAKE_002", "name": "가짜 라멘 나", "genre": {"code": "G013", "name": "ラーメン", "catch": "(가짜) 濃厚スープの一杯"}, "catch": "",
      "lat": 34.6670, "lng": 135.5000,
      "open": "11:00～21:00", "close": "水",
      "budget": {"code": "B001", "name": "1001～1500円", "average": "1000円"}},
-    {"id": "J_FAKE_003", "name": "가짜 카페 다", "genre": {"name": "カフェ・スイーツ"}, "lat": 34.6650, "lng": 135.5040,
+    {"id": "J_FAKE_003", "name": "가짜 카페 다", "genre": {"code": "G014", "name": "カフェ・スイーツ"}, "lat": 34.6650, "lng": 135.5040,
      "open": "", "close": "", "budget": {}},
 ]
 

@@ -225,6 +225,11 @@ def main():
     check(s["conditions"]["meal_keyword"] is None and all("keyword" not in c for c in hp_calls(s)),
           "한국어 키워드('저녁')는 HotPepper 에 넘기지 않음 (결과가 비어 버리므로)")
     check(search_restaurants(34.66, 135.50, genre="G999")["error"]["code"] == "BAD_ARGUMENT", "모르는 장르 코드 → BAD_ARGUMENT")
+    found = search_restaurants(34.66, 135.50, radius_m=3000)["data"]["shops"]
+    print("   장르:", [(x["genre_code"], x["genre"]) for x in found])
+    check(found and all(x["genre_code"] for x in found)
+          and {(x["genre_code"], x["genre"]) for x in found} <= {("G001", "居酒屋"), ("G013", "ラーメン"), ("G014", "カフェ・スイーツ")},
+          "가게마다 장르 코드(genre_code)가 오고, 원문 장르 이름(genre)은 그대로 (결정 11)")
 
     # ── ⑩ 식사를 코스 시간표에 넣기 ──────────────────────────────────────────
     print("\n[⑩] 식사를 코스 시간표에 넣기")
@@ -240,6 +245,12 @@ def main():
     check(any(x.startswith(f"{stops.index(meal) + 1}. 식사:") for x in s["facts"])
           and any(x.startswith("식당(보조 정보): [코스의 식사]") for x in s["facts"]), "답변: 코스 줄에 식사 + 끝에 가게 링크")
     check(meal["shop_id"] not in [x.get("id") for x in s["shops"]], "코스에 넣은 가게는 아래 식당 목록에서 빠짐")
+    check(meal.get("genre_code") and meal.get("genre") and all(x.get("genre_code") for x in s["shops"]),
+          "코스의 식사 · 식당 목록에도 장르 코드 (화면 한국어 이름표용)")
+    from app.api.chat import _course, _shops
+    out_meal = next(x for x in _course(s)["stops"] if x.get("meal"))
+    check(out_meal["genre_code"] == meal["genre_code"] and all(x["genre_code"] for x in _shops(s)),
+          "대화 응답(course.stops · shops)에 genre_code 가 실림")
     from app.api.chat import _plan_draft
     draft = _plan_draft(s, at("15:00"), "t")
     item = next(i for i in draft["items"] if i["kind"] == "restaurant")
