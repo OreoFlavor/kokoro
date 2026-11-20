@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>내 계획 — 어쩌다 마주친 일본</title>
+  <link rel="icon" href="assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/common.css">
+  <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="page" v-cloak>
+  <app-header active="plans"></app-header>
+
+  <div class="plans-wrap" :class="{ 'has-detail': selectedId != null }">
+    <!-- ① 계획 목록 -->
+    <section class="card plan-list" aria-label="계획 목록">
+      <div class="plan-list-head">
+        <h1>내 계획 <span v-if="!listLoading">{{ plans.length }}개</span></h1>
+        <button type="button" class="btn btn-s btn-sm" :disabled="listLoading" @click="loadList()">
+          <icon-svg name="refresh"></icon-svg>새로 고침
+        </button>
+      </div>
+      <div class="plan-list-body">
+        <loading-indicator v-if="listLoading" text="계획을 불러오는 중…"></loading-indicator>
+        <empty-state v-else-if="listError" :text="listError">
+          <button type="button" class="btn btn-s" @click="loadList()">다시 시도</button>
+        </empty-state>
+        <empty-state v-else-if="!plans.length" text="저장한 계획이 없습니다.">
+          <a class="btn btn-p" href="index.html">대화 화면으로</a>
+        </empty-state>
+        <template v-else>
+          <template v-for="g in groups" :key="g.date">
+            <h2 class="plan-date">{{ g.date }}</h2>
+            <button v-for="p in g.items" :key="p.plan_id" type="button" class="plan-item" :class="{ on: p.plan_id === selectedId }"
+                    :aria-current="p.plan_id === selectedId ? 'true' : null" @click="select(p.plan_id)">
+              <span class="t tl"><b>{{ p.title }}</b>
+                <span v-if="overlapIds.has(p.plan_id)" class="badge b-overlap">⚠ 겹침</span>
+              </span>
+              <span class="m">{{ p.start_time }}~{{ p.end_time }} · {{ p.item_count }}곳<template v-if="p.area"> · {{ p.area }}</template></span>
+            </button>
+          </template>
+        </template>
+      </div>
+    </section>
+
+    <!-- ② 계획 상세 -->
+    <section class="card plan-detail" aria-label="계획 상세" aria-live="polite">
+      <button v-if="selectedId != null" type="button" class="btn btn-s btn-sm back-mobile" @click="selectedId = null"><icon-svg name="back"></icon-svg>목록</button>
+      <empty-state v-if="selectedId == null" text="왼쪽에서 계획을 고르세요"></empty-state>
+      <loading-indicator v-else-if="detailLoading" text="상세를 불러오는 중…"></loading-indicator>
+      <div v-else-if="detailError" class="err-box" role="alert"><icon-svg name="err"></icon-svg><span>{{ detailError }}</span></div>
+      <template v-else-if="detail">
+        <!-- ③ 머리 · ⑥ 동작 버튼 -->
+        <div class="detail-head">
+          <div>
+            <h2>{{ detail.title }}</h2>
+            <div class="when">{{ detail.plan_date }} · {{ detail.start_time }}~{{ detail.end_time }}</div>
+            <div class="meta">
+              <template v-if="detail.area">지역 {{ detail.area }} · </template>저장 {{ mmdd(detail.created_at) }}<template v-if="detail.updated_at"> · 수정 {{ mmdd(detail.updated_at) }}</template>
+            </div>
+          </div>
+          <div class="detail-actions">
+            <a v-if="detail.items.length" class="btn btn-s" :href="'map.html?id=' + detail.plan_id"><icon-svg name="map"></icon-svg>지도에서 보기</a>
+            <button type="button" class="btn btn-s" @click="openEdit">수정</button>
+            <button type="button" class="btn btn-s btn-d-line" @click="modal = 'delete'">삭제</button>
+          </div>
+        </div>
+
+        <!-- ④ 이름 조회 경고 -->
+        <div v-if="detail.names_warning" class="warn-box" role="status"><icon-svg name="warn"></icon-svg><span>{{ detail.names_warning }}</span></div>
+
+        <!-- ⑤ 장소 목록: 출발 → 도보 → 장소 … → 도보 → 복귀 (도보는 /route 의 legs, 16절 결정 8) -->
+        <ol class="dlist">
+          <template v-if="detail.origin">
+            <li class="row">
+              <span class="flag"><icon-svg name="flag"></icon-svg></span>
+              <span class="main"><span class="lbl">출발</span><b>{{ detail.origin.name || '출발 지점' }}</b></span>
+              <span class="time">{{ detail.start_time }}</span>
+            </li>
+            <li v-if="legText(0, firstSeq)" class="walk"><icon-svg name="walk"></icon-svg>도보 {{ legText(0, firstSeq) }}</li>
+          </template>
+          <template v-for="(it, i) in detail.items" :key="it.seq">
+            <li class="row">
+              <span class="num">{{ it.seq }}</span>
+              <span class="main">
+                <span class="tl" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <b :class="{ unknown: !it.name }">{{ it.name || ('이름 확인 불가 (' + shortId(it.place_id) + ')') }}</b>
+                  <span class="badge" :class="kind(it.kind).cls">{{ kind(it.kind).text }}</span>
+                </span>
+                <span v-if="it.summary" class="summary" :lang="it.source === 'hotpepper' ? 'ja' : null">{{ it.summary }}</span>
+                <template v-if="it.source === 'hotpepper'">
+                  <shop-info v-if="it.genre || it.budget_name" :genre="it.genre" :genre-code="it.genre_code" :budget="it.budget_name" :rate="detail.jpy_rate"></shop-info>
+                  <a v-if="safeUrl(it.url)" class="link-ext" :href="safeUrl(it.url)" target="_blank" rel="noopener">HotPepper에서 보기 ↗</a>
+                </template>
+              </span>
+              <span class="time">{{ it.arrive }}–{{ it.depart }}</span>
+            </li>
+            <li v-if="nextLeg(i)" class="walk"><icon-svg name="walk"></icon-svg>도보 {{ nextLeg(i) }}</li>
+          </template>
+          <li v-if="detail.return_point" class="row">
+            <span class="flag"><icon-svg name="flag"></icon-svg></span>
+            <span class="main"><span class="lbl">복귀</span><b>{{ detail.return_point.name || '복귀 지점' }}</b></span>
+            <span class="time">{{ detail.end_time }}까지</span>
+          </li>
+        </ol>
+        <div v-if="rateNote" class="rate-note">{{ rateNote }}</div>
+      </template>
+    </section>
+  </div>
+
+  <app-footer></app-footer>
+  <alert-stack :alerts="alerts" @close="closeAlert"></alert-stack>
+
+  <!-- M-02 계획 수정 (9-4) -->
+  <modal-dialog v-if="modal === 'edit' && form" title="계획 수정" wide :busy="busy" @close="modal = null">
+    <div v-if="topMessages.length" class="err-box" role="alert"><icon-svg name="err"></icon-svg>
+      <span style="display:flex;flex-direction:column;gap:2px"><span v-for="(m, i) in topMessages" :key="i">{{ m }}</span></span></div>
+    <div class="edit-grid">
+      <label class="field span3">제목<input class="in" v-model="form.title" maxlength="100" :class="{ bad: fieldErr.title }">
+        <span v-if="fieldErr.title" class="field-err">{{ fieldErr.title }}</span></label>
+      <label class="field">지역<input class="in" v-model="form.area" maxlength="50" :class="{ bad: fieldErr.area }">
+        <span v-if="fieldErr.area" class="field-err">{{ fieldErr.area }}</span></label>
+      <label class="field span2">날짜<input class="in" type="date" v-model="form.plan_date" :class="{ bad: fieldErr.plan_date }">
+        <span v-if="fieldErr.plan_date" class="field-err">{{ fieldErr.plan_date }}</span></label>
+      <label class="field">시작<input class="in" type="time" v-model="form.start_time" :class="{ bad: fieldErr.start_time }">
+        <span v-if="fieldErr.start_time" class="field-err">{{ fieldErr.start_time }}</span></label>
+      <label class="field">복귀<input class="in" type="time" v-model="form.end_time" :class="{ bad: fieldErr.end_time }">
+        <span v-if="fieldErr.end_time" class="field-err">{{ fieldErr.end_time }}</span></label>
+    </div>
+    <div>
+      <div class="field" style="margin-bottom:6px">장소</div>
+      <p v-if="!form.items.length" class="hint">장소가 없습니다.</p>
+      <div class="edit-items">
+        <div v-for="(e, i) in form.items" :key="e.key" class="edit-row" :class="{ bad: rowErr[i] }">
+          <span class="nm"><b>{{ circled(i + 1) }}</b> {{ e.name }}<template v-if="e.kind === 'restaurant'"> · 식사</template></span>
+          <span class="times">
+            <input class="in" type="time" v-model="e.arrive" :aria-label="circled(i + 1) + ' 도착 시각'" :class="{ bad: rowErr[i] && rowErr[i].arrive }">
+            <span aria-hidden="true" style="color:#6B7280">~</span>
+            <input class="in" type="time" v-model="e.depart" :aria-label="circled(i + 1) + ' 출발 시각'" :class="{ bad: rowErr[i] && rowErr[i].depart }">
+          </span>
+          <span class="tools">
+            <button type="button" class="ibtn" aria-label="위로" :disabled="i === 0" @click="move(i, -1)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><path d="M6 11l6-6 6 6"></path></svg>
+            </button>
+            <button type="button" class="ibtn" aria-label="아래로" :disabled="i === form.items.length - 1" @click="move(i, 1)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M6 13l6 6 6-6"></path></svg>
+            </button>
+            <button type="button" class="ibtn x" aria-label="빼기" @click="removeItem(i)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+            </button>
+          </span>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:8px">새 장소는 대화 화면에서 코스를 다시 만들어 저장해 주세요.</p>
+    </div>
+    <template #actions>
+      <button type="button" class="btn btn-s" :disabled="busy" @click="modal = null">취소</button>
+      <button type="button" class="btn btn-p" :disabled="busy" @click="saveEdit">{{ busy ? '처리 중…' : '저장' }}</button>
+    </template>
+  </modal-dialog>
+
+  <!-- M-03 삭제 확인 (9-5) -->
+  <modal-dialog v-if="modal === 'delete' && detail" title="계획 삭제" role="alertdialog" :busy="busy" @close="modal = null">
+    <p style="margin:0;line-height:1.6">'{{ detail.title }}' 계획을 삭제할까요?<br>삭제하면 되돌릴 수 없습니다.</p>
+    <template #actions>
+      <button type="button" class="btn btn-s" :disabled="busy" @click="modal = null" data-autofocus>취소</button>
+      <button type="button" class="btn btn-d" :disabled="busy" @click="doDelete">{{ busy ? '처리 중…' : '삭제' }}</button>
+    </template>
+  </modal-dialog>
+
+  <!-- M-04 겹침 알림 (9-6) -->
+  <modal-dialog v-if="modal === 'overlap'" title="저장했습니다" @close="modal = null">
+    <p style="margin:0;color:#374151">다만 같은 날짜에 시간이 겹치는 계획이 있습니다.</p>
+    <div v-for="o in overlaps" :key="o.plan_id" class="overlap-box">
+      <span class="t tl"><span class="badge b-overlap">⚠ 겹침</span><b>{{ o.title }}</b></span>
+      <span class="m">{{ o.start_time }}~{{ o.end_time }} · {{ o.item_count }}곳</span>
+    </div>
+    <template #actions>
+      <button type="button" class="btn btn-s" @click="showOverlap">겹치는 계획 보기</button>
+      <button type="button" class="btn btn-p" @click="modal = null">확인</button>
+    </template>
+  </modal-dialog>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/labels.js"></script>
+<script src="js/components.js"></script>
+<script src="js/plans.js"></script>
+</body>
+</html>

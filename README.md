@@ -1,5 +1,24 @@
 # pennant_race_ai_core3_13
 
+## 프론트엔드 실행 (9단계 화면)
+
+```bash
+cd backend
+uvicorn app.main:app --reload        # 백엔드 (포트 8000)
+```
+```bash
+cd frontend
+python -m http.server 5500           # 화면 → http://localhost:5500
+```
+- 키 없이 화면만 볼 때는 `.env`에 `FAKE_TOOLS=1`, `FAKE_LLM=1`을 둡니다. 지도는 `.env`의 `GOOGLE_MAPS_BROWSER_KEY`를 `GET /api/config`로 받아 그리며, 없으면 "지도 없이" 화면으로 동작합니다.
+- 화면: `index.html`(대화) · `plans.html`(내 계획) · `map.html?id=`(계획 경로 지도). 시연 시각 고정: `index.html?now=2026-11-21T15:00:00%2B09:00`.
+
+## 화면 이름표 출처
+
+| 이름표 | 파일 | 출처 · 조회일 | 비고 |
+|---|---|---|---|
+| HotPepper 장르 한국어 이름 (`GENRE_KO`, 17개) | `frontend/js/labels.js` | HotPepper グルメサーチ **장르 마스터 API** (`http://webservice.recruit.co.jp/hotpepper/genre/v1/`), **2026-11-20 조회**, api_version 1.30 | 한국어 이름은 직접 붙인 것(자동 번역 · LLM 사용 안 함). 원문 장르 이름은 바꾸지 않고 옆에 덧붙여 "라멘 (ラーメン)"으로 표시, 표에 없는 코드는 원문만. 근거: 리크루트 WEB서비스 이용약관 「権利関係の帰属」(화면설계서 16절 결정 11) |
+
 
 
 ## Getting started

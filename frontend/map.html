@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>계획 경로 지도 — 어쩌다 마주친 일본</title>
+  <link rel="icon" href="assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/common.css">
+  <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="page" v-cloak>
+  <app-header></app-header>
+
+  <!-- ① 머리 -->
+  <div class="map-head">
+    <a class="back-link" :href="planId ? 'plans.html?id=' + planId : 'plans.html'"><icon-svg name="back"></icon-svg>목록으로</a>
+    <template v-if="route">
+      <h1>{{ route.plan.title }}</h1>
+      <span class="when">{{ route.plan.plan_date }} · {{ route.plan.start_time }}~{{ route.plan.end_time }}</span>
+    </template>
+  </div>
+
+  <!-- ⑥ 안내 배너: 서버 warnings 문장 그대로 + 지도 키 없음 · 오류 -->
+  <div v-if="banners.length" class="route-warn" role="status">
+    <div v-for="(b, i) in banners" :key="i"><icon-svg name="warn"></icon-svg><span>{{ b }}</span></div>
+  </div>
+
+  <div v-if="state === 'notfound'" class="empty" style="flex:1 1 auto">
+    <p style="margin:0">그런 코스 계획이 없습니다.</p>
+    <a class="btn btn-s" href="plans.html">목록으로</a>
+  </div>
+  <div v-else-if="state === 'error'" class="empty" style="flex:1 1 auto">
+    <p style="margin:0">{{ errorText }}</p>
+    <button type="button" class="btn btn-s" @click="load">다시 시도</button>
+  </div>
+
+  <div v-else class="map-body">
+    <!-- ② 지도 -->
+    <section class="route-map" aria-label="경로 지도">
+      <div ref="mapEl" class="map-canvas"></div>
+      <div v-if="state === 'loading' || mapState === 'loading'" class="map-fallback"><span class="spin" aria-hidden="true"></span>지도를 준비하고 있어요</div>
+      <div v-else-if="mapState !== 'ready'" class="map-fallback" role="status">
+        <b>지도를 불러오지 못했습니다.</b><span>오른쪽 장소 목록은 그대로 볼 수 있어요.</span>
+      </div>
+    </section>
+
+    <!-- ③ 장소 목록 -->
+    <section class="route-list" aria-label="장소 목록">
+      <div class="route-list-body">
+        <loading-indicator v-if="state === 'loading'" text="경로를 불러오는 중…"></loading-indicator>
+        <template v-else-if="route">
+          <template v-if="route.origin">
+            <div class="place-row" :class="{ on: sel === 0 }" data-seq="0">
+              <button type="button" class="place-btn" @click="pick(0)" :aria-pressed="sel === 0 ? 'true' : 'false'">
+                <span class="flag" :class="{ on: sel === 0 }"><icon-svg name="flag"></icon-svg></span>
+                <span style="display:flex;flex-direction:column;gap:2px;min-width:0">
+                  <span class="lbl">출발</span>
+                  <b style="color:#1E3557">{{ route.origin.name || '출발 지점' }}</b>
+                  <span class="tm">{{ route.plan.start_time }} 출발</span>
+                  <span v-if="!hasCoord(route.origin)" class="tl"><span class="badge b-nomap">지도에 표시 못 함</span></span>
+                </span>
+              </button>
+            </div>
+            <div v-if="legBetween(0, firstSeq)" class="walk"><icon-svg name="walk"></icon-svg>{{ legBetween(0, firstSeq) }}</div>
+          </template>
+
+          <template v-for="(p, i) in route.points" :key="p.seq">
+            <div class="place-row" :class="{ on: sel === p.seq }" :data-seq="p.seq">
+              <button type="button" class="place-btn" @click="pick(p.seq)" :aria-pressed="sel === p.seq ? 'true' : 'false'">
+                <span class="num" :class="{ on: sel === p.seq }">{{ p.seq }}</span>
+                <span style="display:flex;flex-direction:column;gap:4px;min-width:0">
+                  <span class="tl" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                    <b style="color:#1E3557">{{ p.name || '이름 확인 불가' }}</b>
+                    <span class="badge" :class="kind(p.kind).cls">{{ kind(p.kind).text }}</span>
+                    <span v-if="!hasCoord(p)" class="badge b-nomap">지도에 표시 못 함</span>
+                  </span>
+                  <shop-info v-if="p.source === 'hotpepper' && (p.genre || p.budget_name)" :genre="p.genre" :genre-code="p.genre_code" :budget="p.budget_name" :rate="route.jpy_rate"></shop-info>
+                  <span class="tm">{{ p.arrive }}–{{ p.depart }}</span>
+                </span>
+              </button>
+              <div v-if="p.source === 'hotpepper' && safeUrl(p.url)" class="pl-link"><a class="link-ext" :href="safeUrl(p.url)" target="_blank" rel="noopener">HotPepper에서 보기 ↗</a></div>
+            </div>
+            <div v-if="legAfter(i)" class="walk"><icon-svg name="walk"></icon-svg>{{ legAfter(i) }}</div>
+          </template>
+
+          <div v-if="route.return_point" class="place-row" :class="{ on: sel === retSeq }" :data-seq="retSeq">
+            <button type="button" class="place-btn" @click="pick(retSeq)" :aria-pressed="sel === retSeq ? 'true' : 'false'">
+              <span class="flag" :class="{ on: sel === retSeq }"><icon-svg name="flag"></icon-svg></span>
+              <span style="display:flex;flex-direction:column;gap:2px;min-width:0">
+                <span class="lbl">복귀</span>
+                <b style="color:#1E3557">{{ route.return_point.name || '복귀 지점' }}</b>
+                <span class="tm">{{ route.plan.end_time }}까지</span>
+                <span v-if="!hasCoord(route.return_point)" class="tl"><span class="badge b-nomap">지도에 표시 못 함</span></span>
+              </span>
+            </button>
+          </div>
+
+          <!-- ⑤ 합계 -->
+          <div class="totals">
+            <span>복귀 <b>{{ route.plan.end_time }}</b>까지</span>
+            <span>총 도보 <b>{{ totalText }}</b> <span class="note">{{ totalNote }}</span></span>
+          </div>
+          <div v-if="rateNote" class="rate-note" style="margin-top:8px">{{ rateNote }}</div>
+        </template>
+      </div>
+    </section>
+  </div>
+
+  <app-footer></app-footer>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/labels.js"></script>
+<script src="js/components.js"></script>
+<script src="js/maps-loader.js"></script>
+<script src="js/map.js"></script>
+</body>
+</html>
