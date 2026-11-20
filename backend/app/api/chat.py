@@ -116,6 +116,18 @@ def _setup_hint(s: dict) -> str | None:
     return SETUP_TOOL.format(tool=f.get("tool", "외부 API"))
 
 
+def _plan_point(p: dict | None) -> dict | None:
+    """Memory 의 출발 · 복귀 지점 → 계획 저장 형식 (16절 결정 4).
+    Google 장소면 place_id 만, 현재 위치 · 지역 중심이면 좌표 (Google 좌표는 저장하지 않음)"""
+    if not p:
+        return None
+    if p.get("place_id"):
+        return {"kind": "place", "place_id": p["place_id"]}
+    if p.get("lat") is None or p.get("lng") is None:
+        return None
+    return {"kind": "device" if p.get("name") == "현재 위치" else "area", "lat": p["lat"], "lng": p["lng"]}
+
+
 def _plan_draft(s: dict, now_iso: str | None, sid: str) -> dict | None:
     """확정 코스를 계획 저장 형식으로. 이름은 넣지 않는다 (place_id 만, NF3007). 형식에 맞지 않으면 None."""
     mem = s.get("memory") or {}
@@ -129,6 +141,7 @@ def _plan_draft(s: dict, now_iso: str | None, sid: str) -> dict | None:
     area = cond.get("area")
     body = {"title": f"{area} 즉흥 코스" if area else "즉흥 코스", "plan_date": now.date().isoformat(),
             "start_time": start, "end_time": end, "area": area, "source_session_id": sid,
+            "origin": _plan_point(mem.get("origin")), "return_point": _plan_point(mem.get("return_point")),
             "items": [({"place_id": c["shop_id"], "source": "hotpepper", "kind": "restaurant"} if c.get("meal") else
                        {"place_id": c["place_id"], "source": "google", "kind": "spot"})
                       | {"arrive": c["arrive"], "depart": c["depart"]} for c in course]}

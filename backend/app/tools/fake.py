@@ -19,6 +19,7 @@
     가짜 난바역     복귀 지점 검색용 ("역"이 들어간 검색어)
     가짜 식당 시장  식당 유형 — 관광지 검색에서는 빠져야 함
     식당 3곳        그중 1곳은 영업시간 · 예산이 비어 있음
+    도보 경로       Compute Routes — 지점을 직선으로 이은 폴리라인(진짜와 같은 인코딩), 거리는 직선 × 1.25
     날씨            18시 이후 강수확률 80%, 그 전 10%
     환율            평일만 값이 있음 (주말이면 직전 평일 값 → estimated)
 과제 제출물의 실제 동작에는 쓰지 않는다. 시험 · 시연 재현용이다.
@@ -131,6 +132,21 @@ def _waypoint_coord(wp):
     return (ll.get("latitude"), ll.get("longitude"))
 
 
+def encode_polyline(coords):
+    """Google 인코딩 폴리라인 (지도 화면이 decodePath 로 풀 수 있는 형식)"""
+    out, prev = [], (0, 0)
+    for lat, lng in coords:
+        cur = (round(lat * 1e5), round(lng * 1e5))
+        for v in (cur[0] - prev[0], cur[1] - prev[1]):
+            v = ~(v << 1) if v < 0 else v << 1
+            while v >= 0x20:
+                out.append(chr((0x20 | (v & 0x1f)) + 63))
+                v >>= 5
+            out.append(chr(v + 63))
+        prev = cur
+    return "".join(out)
+
+
 def fake_request(method, url, headers=None, json=None, timeout=None, **_):
     if (headers or {}).get("X-Goog-Api-Key") != FAKE_KEY:
         return _Response({"error": {"message": "API key not valid. Please pass a valid API key."}}, 400)
@@ -174,6 +190,16 @@ def fake_request(method, url, headers=None, json=None, timeout=None, **_):
                 rows.append({"originIndex": i, "destinationIndex": j, "condition": "ROUTE_EXISTS",
                              "distanceMeters": dist, "duration": f"{round(dist / 80 * 60)}s"})   # 분당 80m
         return _Response(rows)
+    if url.endswith("computeRoutes"):                    # 지도 화면용 도보 경로
+        wps = [body.get("origin", {})] + body.get("intermediates", []) + [body.get("destination", {})]
+        coords = [_waypoint_coord({"waypoint": w}) for w in wps]
+        if any(c is None for c in coords):
+            return _Response({})                         # 진짜도 경로가 없으면 빈 응답
+        legs = []
+        for a, b in zip(coords, coords[1:]):
+            dist = round(_meters(a, b) * 1.25)
+            legs.append({"distanceMeters": dist, "duration": f"{round(dist / 80 * 60)}s"})
+        return _Response({"routes": [{"legs": legs, "polyline": {"encodedPolyline": encode_polyline(coords)}}]})
     return _Response({"error": {"message": "unknown fake url"}}, 404)
 
 

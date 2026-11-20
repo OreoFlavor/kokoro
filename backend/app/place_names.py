@@ -7,6 +7,7 @@ Google 장소 이름과 HotPepper 가게 정보는 저장하면 안 되므로, �
 HotPepper 는 가게 소개 문구.
 """
 from .place_summary import shop_summary, spot_summary
+from .plan_route import point_name
 from .tools.hotpepper import get_shop_names
 from .tools.places import get_place_name
 
@@ -32,6 +33,16 @@ def attach_names(plan: dict) -> dict:
             failed += len(set(shop_ids))
     plan = {**plan, "items": [{**it, "name": names.get(it["place_id"]), "summary": summaries.get(it["place_id"])}
                               for it in items]}
+    # 출발 · 복귀 지점 이름 (Google 장소면 이름만 다시 조회 — 장소 목록에 같은 place_id 가 있으면 그 이름을 씀)
+    for key in ("origin", "return_point"):
+        pt = plan.get(key)
+        if not pt:
+            continue
+        if pt["kind"] == "place" and pt["place_id"] not in names:
+            out = get_place_name(pt["place_id"])
+            names[pt["place_id"]] = out["data"]["name"] if out["ok"] else None
+            failed += not out["ok"]
+        plan[key] = {**pt, "name": point_name(pt, plan.get("area"), {k: {"name": v} for k, v in names.items()})}
     if failed:
         plan["names_warning"] = f"장소 {failed}곳의 이름을 불러오지 못했습니다. 계획 내용은 그대로입니다."
     return plan

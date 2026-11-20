@@ -129,6 +129,19 @@
 | 계획 저장 · 수정 · 삭제 | 실행 흐름 → 저장소 | 사용자가 이미 정한 값을 다룸 |
 | HotPepper 영업시간 문자열 해석 | judge 단계의 파서 | 규칙으로 처리 가능. 해석 못 하면 판단 불가 |
 | 지역 이름 → 좌표 | `AREAS` 표 | 모델이 좌표를 지어내지 못하게 |
+| 화면 표시용 다시 조회 (계획 상세 · 지도) | 아래 3-1의 표시용 함수 (API 라우터가 직접 부름) | Agent의 판단에 쓰지 않음. 저장하지 않은 이름 · 좌표 · 경로를 보여 줄 때만 받음 |
+
+### 3-1. 표시용 함수 (Agent Tool 아님 · `registry.py`에 등록하지 않음)
+같은 `ok()` · `fail()` 형식과 실패 코드를 쓰고, `Tool.run()`의 응답 캐시(4-4)를 쓰려고 `Tool`로 감싸기만 합니다(`app/plan_route.py`). 결과는 응답에만 싣고 저장하지 않습니다(NF3007, Google 약관 14.3 · 19.3).
+
+| 함수 | 외부 API · 필드 | 출력 | 쓰는 곳 |
+|---|---|---|---|
+| `get_place_name(place_id)` (`tools/places.py`) | Place Details `id,displayName,types,location` — displayName이 **Pro**, 나머지는 Essentials라 등급은 Pro 그대로 | `place_id`, `name`, `types`, `lat`, `lng` | 계획 상세(`?names=true`: 이름 · 한 줄 설명), 계획 지도(이름 · 좌표) |
+| `get_shop_names(shop_ids)` (`tools/hotpepper.py`) | HotPepper 가게 id 조회(최대 20개 한 번에) | `names`, `catches`, `shops`(`{id: {name, lat, lng, url}}`) | 계획 상세, 계획 지도 |
+| `get_walking_route(points)` (`tools/routes.py`) | Routes API **Compute Routes** (`travelMode: WALK`), 필드 마스크 `routes.polyline.encodedPolyline,routes.legs.duration,routes.legs.distanceMeters` → **Essentials 등급**(월 10,000회 무료). 경유지 10곳 이하만(11곳부터 Pro) | `polyline`(인코딩 폴리라인), `legs[]`: `duration_min`, `distance_m` | 계획 지도 `GET /api/plans/{id}/route` |
+
+- `get_walking_route` 입력: 지점 목록(`{lat, lng}` 또는 place_id 문자열) 2곳 이상, 순서대로 출발 → 경유 → 도착. 실패: 지점 2곳 미만 · 경유지 10곳 초과 · 좌표 형식 오류 → `BAD_ARGUMENT`, 경로 없음 → `NO_DATA`, 그 밖은 Google 공통 처리(`INVALID_KEY` · `RATE_LIMIT` · `UPSTREAM_ERROR`)
+- 판단용 도보 시간은 계속 `get_walking_times`(Route Matrix)가 맡습니다. Compute Routes는 지도에 길 모양을 그릴 때만 부릅니다
 
 ---
 
@@ -175,5 +188,5 @@ python -m tests.check_tools --transit   # + 설계 확인: 일본 TRANSIT 경로
 ### 4-5. 가짜 응답 모드 (`tools/fake.py`)
 - 예제 `fake_kobis.py`처럼 `requests.get` · `requests.request`를 가로채 **만든 데이터**를 돌려줍니다. 외부 API 키는 연습용 키로 바꾸고, LLM(GMS) 키는 건드리지 않습니다.
 - 실제 응답을 녹화하지 않는 이유: Google은 장소 이름 · 주소의 장기 저장을, HotPepper는 데이터 복제 저장을 이용 조건으로 금지합니다(NF3007).
-- 들어 있는 것(모두 난바 근처): 가짜 미술관 A(10~17시, 월요일 휴무) · 가짜 시장 B(9~17시) · 가짜 전망대 C(10~22시) · **가짜 공원 D(영업시간 없음)** · 가짜 난바역, 식당 3곳(1곳은 영업시간 · 예산 없음), 18시 이후 강수확률 80%, 평일만 있는 환율.
+- 들어 있는 것(모두 난바 근처): 가짜 미술관 A(10~17시, 월요일 휴무) · 가짜 시장 B(9~17시) · 가짜 전망대 C(10~22시) · **가짜 공원 D(영업시간 없음)** · 가짜 난바역, 식당 3곳(1곳은 영업시간 · 예산 없음), 18시 이후 강수확률 80%, 평일만 있는 환율, Compute Routes(지점을 직선으로 이은 진짜 형식의 인코딩 폴리라인, 거리 = 직선 × 1.25).
 - 쓰는 곳: Tool 시험, 4단계 Agent 시험, 4.7 대표 시나리오 재현.

@@ -37,6 +37,30 @@ class PlanItemOut(PlanItemIn):
     summary: str | None = None     # 한 줄 설명 (저장하지 않음, names=true 일 때만). Google: 유형 · 실내/야외, HotPepper: 가게 소개 문구
 
 
+class PlanPoint(BaseModel):
+    """출발 · 복귀 지점. place 는 place_id 만 (Google 좌표는 저장하지 않음), device · area 는 좌표"""
+    kind: Literal["device", "area", "place"] = Field(description="device: 현재 위치 · area: 지역 중심 · place: Google 장소(복귀 지점 등)")
+    place_id: str | None = Field(default=None, max_length=300)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def _shape(self):
+        if self.kind == "place":
+            if not self.place_id:
+                raise ValueError("kind=place 면 place_id 가 필요합니다.")
+            self.lat = self.lng = None              # Google 장소 좌표는 저장하지 않는다 (약관 14.3)
+        else:
+            if self.lat is None or self.lng is None:
+                raise ValueError(f"kind={self.kind} 면 lat · lng 가 필요합니다.")
+            self.place_id = None
+        return self
+
+
+class PlanPointOut(PlanPoint):
+    name: str | None = None        # 저장하지 않는다. names=true · 지도에서만 채운다
+
+
 class PlanIn(BaseModel):
     title: str = Field(min_length=1, max_length=100)
     plan_date: date
@@ -45,6 +69,8 @@ class PlanIn(BaseModel):
     area: str | None = Field(default=None, max_length=50)
     source_session_id: str | None = Field(default=None, max_length=64)
     items: list[PlanItemIn] = Field(default_factory=list, max_length=20)
+    origin: PlanPoint | None = Field(default=None, description="출발 지점 (없으면 장소 1번부터)")
+    return_point: PlanPoint | None = Field(default=None, description="복귀 지점 (없으면 마지막 장소까지)")
 
     @model_validator(mode="after")
     def _times(self):
@@ -83,6 +109,8 @@ class PlanOut(BaseModel):
     area: str | None = None
     source_session_id: str | None = None
     items: list[PlanItemOut] = []
+    origin: PlanPointOut | None = None
+    return_point: PlanPointOut | None = None
     created_at: datetime
     updated_at: datetime | None = None
     names_warning: str | None = None     # 이름 다시 조회가 실패했을 때 안내 (계획 자체는 그대로 보여 준다)
@@ -91,6 +119,55 @@ class PlanOut(BaseModel):
 class PlanSaved(PlanOut):
     """저장 · 수정 결과. 같은 날짜에 시간이 겹치는 계획이 있으면 저장은 하고 함께 알린다 (F3015)"""
     overlaps: list[PlanBrief] = []
+
+
+# ── 계획 지도 화면 (UI-03, GET /api/plans/{id}/route) — 이름 · 좌표 · 경로는 응답에만 싣고 저장하지 않는다 ──
+class RoutePlan(BaseModel):
+    plan_id: int
+    title: str
+    plan_date: date
+    start_time: str
+    end_time: str
+
+
+class RoutePoint(BaseModel):
+    seq: int
+    place_id: str
+    source: Literal["google", "hotpepper"]
+    kind: Literal["spot", "restaurant", "activity"]
+    name: str | None = None
+    lat: float | None = None           # 좌표를 못 받으면 None — 지도에서 빼고 목록에만 보여 준다
+    lng: float | None = None
+    arrive: str
+    depart: str
+    url: str | None = None             # HotPepper 가게 페이지 (Google 장소는 None)
+
+
+class RouteLeg(BaseModel):
+    from_seq: int
+    to_seq: int
+    duration_min: int | None = None
+    distance_m: int | None = None
+
+
+class RouteEndpoint(BaseModel):
+    """출발(seq 0) · 복귀(seq = 장소 수 + 1) 지점 — legs 의 from_seq · to_seq 와 맞춘다"""
+    seq: int
+    kind: Literal["device", "area", "place"]
+    place_id: str | None = None
+    name: str | None = None
+    lat: float | None = None
+    lng: float | None = None
+
+
+class PlanRoute(BaseModel):
+    plan: RoutePlan
+    origin: RouteEndpoint | None = None
+    return_point: RouteEndpoint | None = None
+    points: list[RoutePoint] = []
+    path: str | None = None            # Compute Routes 인코딩 폴리라인. 그리지 못하면 None → 화면은 직선 점선
+    legs: list[RouteLeg] = []          # 좌표가 있는 장소끼리의 구간 (path 가 None 이면 빈 목록)
+    warnings: list[str] = []
 
 
 # ── 대화 (POST /api/chat) ─────────────────────────────────────

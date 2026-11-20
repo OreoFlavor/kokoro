@@ -5,6 +5,7 @@ prefix 덕분에 경로 앞부분(/api/plans)을 한 번만 적는다.
     POST   /api/plans              저장 + 같은 날짜 시간이 겹치는 계획(overlaps)
     GET    /api/plans              목록 (핵심 값 · 생성 일시. 장소 이름은 부르지 않는다)
     GET    /api/plans/{id}         상세. ?names=true 면 장소 이름을 다시 조회해 붙인다 (NF3007: 이름은 저장하지 않음)
+    GET    /api/plans/{id}/route   지도 화면용 이름 · 좌표 · 실제 도보 경로 (저장하지 않음, 실패해도 200 + warnings)
     PUT    /api/plans/{id}         수정 + overlaps
     DELETE /api/plans/{id}         삭제 → 204
 """
@@ -12,7 +13,8 @@ from fastapi import APIRouter, HTTPException
 
 from .. import store
 from ..place_names import attach_names
-from ..schemas import PlanBrief, PlanIn, PlanOut, PlanSaved
+from ..plan_route import build_route
+from ..schemas import PlanBrief, PlanIn, PlanOut, PlanRoute, PlanSaved
 
 router = APIRouter(prefix="/api/plans", tags=["plans"])
 NOT_FOUND = "그런 코스 계획이 없습니다."
@@ -35,6 +37,14 @@ def get_plan(plan_id: int, names: bool = False):
     if plan is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     return attach_names(plan) if names else plan
+
+
+@router.get("/{plan_id}/route", response_model=PlanRoute)
+def get_plan_route(plan_id: int):
+    plan = store.get_plan(plan_id)
+    if plan is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    return build_route(plan)
 
 
 @router.put("/{plan_id}", response_model=PlanSaved)

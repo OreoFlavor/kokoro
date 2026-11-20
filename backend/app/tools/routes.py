@@ -9,7 +9,9 @@ from .common import check_coord
 from .places import _google
 
 ROUTE_MATRIX_URL = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix"
+COMPUTE_ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 MAX_POINTS = 10           # 도보 일정이므로 지점(현재 위치 · 복귀 지점 포함)은 최대 10곳
+MAX_INTERMEDIATES = 10    # Compute Routes 경유지 — 11곳부터는 Pro 등급이 된다
 
 
 def _point(value, label):
@@ -83,3 +85,40 @@ def get_walking_times(place_ids: list | None = None, origin=None, return_point=N
                "points": labels,                    # 계산한 지점 이름표 (place_id · "origin" · "return")
                "return_is_origin": return_is_origin,   # 복귀 지점이 현재 위치와 같으면 "origin" 으로 계산
                "note": "도보 시간만 포함합니다. 전철 · 버스 시간은 Google API가 일본에서 제공하지 않습니다."})
+
+
+# ── 지도 화면용 실제 도보 경로 — Compute Routes (Agent Tool 아님 · 레지스트리에 넣지 않는다) ──
+# 판단에는 쓰지 않는다 (판단은 Route Matrix). 계획 지도 화면(GET /api/plans/{id}/route)에서 길 모양을 그릴 때만 부른다.
+# 필드 마스크는 폴리라인 · 구간 시간 · 거리만 → Essentials 등급. 결과는 저장하지 않는다 (약관 19.3, NF3007).
+def _route_waypoint(value, label):
+    """Compute Routes 지점 — Route Matrix 와 달리 {"waypoint": …} 로 감싸지 않는다"""
+    _, wp, err = _point(value, label)
+    return (wp["waypoint"], None) if wp else (None, err)
+
+
+def get_walking_route(points: list | None = None):
+    points = list(points or [])
+    if len(points) < 2:
+        return fail("BAD_ARGUMENT", "경로를 그리려면 지점이 2곳 이상이어야 합니다.")
+    if len(points) - 2 > MAX_INTERMEDIATES:
+        return fail("BAD_ARGUMENT", f"경유지는 최대 {MAX_INTERMEDIATES}곳까지입니다 (Essentials 등급).")
+    wps = []
+    for i, pt in enumerate(points):
+        wp, err = _route_waypoint(pt, f"points[{i}]")
+        if err:
+            return err
+        wps.append(wp)
+    body, err = _google("POST", COMPUTE_ROUTES_URL,
+                        "routes.polyline.encodedPolyline,routes.legs.duration,routes.legs.distanceMeters",
+                        {"origin": wps[0], "destination": wps[-1], "intermediates": wps[1:-1], "travelMode": "WALK"})
+    if err:
+        return err
+    routes = body.get("routes") or []
+    if not routes or not (routes[0].get("polyline") or {}).get("encodedPolyline"):
+        return fail("NO_DATA", "도보 경로를 찾지 못했습니다.")
+    r = routes[0]
+    legs = []
+    for leg in r.get("legs") or []:
+        sec = int(str(leg.get("duration", "0s")).rstrip("s") or 0)
+        legs.append({"duration_min": round(sec / 60), "distance_m": leg.get("distanceMeters")})
+    return ok({"mode": "WALK", "polyline": r["polyline"]["encodedPolyline"], "legs": legs})

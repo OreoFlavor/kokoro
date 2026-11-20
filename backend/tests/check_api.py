@@ -97,8 +97,18 @@ def main():
           "초안의 장소 = 코스 장소 (순서 그대로)")
     check(all("name" not in i for i in d["items"]) and d["source_session_id"] == sid, "초안에는 이름이 없고 만든 세션이 있음")
     print("   초안:", d["title"], d["plan_date"], d["start_time"], "~", d["end_time"])
+    print("   출발 · 복귀:", d["origin"], d["return_point"])
+    check(d["return_point"]["kind"] == "place" and d["return_point"]["place_id"] == fake_mode.STATION_ID
+          and d["return_point"]["lat"] is None and d["origin"] == d["return_point"],
+          "초안에 복귀 지점(난바역 place_id만) · 출발 지점(위치를 안 줘서 복귀 지점에서 출발)")
     r = c.post("/api/plans", json=d)
     check(r.status_code == 201, f"초안을 POST /api/plans 로 그대로 저장 ({r.status_code})")
+    loc = ask("현재 위치 근처에서 18시까지 2곳", location={"lat": 34.6668, "lng": 135.5011})
+    dl = loc["plan_draft"] or {}
+    print("   현재 위치 요청 초안 출발:", dl.get("origin"))
+    check((dl.get("origin") or {}).get("kind") == "device"
+          and ((dl.get("origin") or {}).get("lat"), (dl.get("origin") or {}).get("lng")) == (34.6668, 135.5011),
+          "현재 위치로 찾은 코스는 출발 지점에 그 좌표를 담음 (16절 결정 4)")
 
     # ── 4) 같은 세션 이어 가기 (Memory) ──────────────────────────────────────
     print("\n[4] 같은 session_id 로 후속 요청")

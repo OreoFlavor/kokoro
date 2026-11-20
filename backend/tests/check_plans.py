@@ -133,6 +133,38 @@ def main():
         check(c.post("/api/plans", json=body).status_code == 422, name)
     check(len(c.get("/api/plans").json()) == before, "검증에 걸린 요청은 저장되지 않음")
 
+    # ── 7) 출발 · 복귀 지점 저장 (16절 결정 4) ───────────────────────────────
+    print("\n[7] 출발 · 복귀 지점 저장")
+    body = plan("지점 저장", "09:00", "11:00", day="2026-12-28",
+                items=[{"place_id": fake_mode.MUSEUM_ID, "arrive": "09:10", "depart": "09:40"}],
+                origin={"kind": "device", "lat": 34.6640, "lng": 135.5000},
+                return_point={"kind": "place", "place_id": fake_mode.STATION_ID, "lat": 1.0, "lng": 2.0})
+    r = c.post("/api/plans", json=body)
+    saved = r.json()
+    check(r.status_code == 201 and saved["origin"] == {"kind": "device", "place_id": None, "lat": 34.664, "lng": 135.5,
+                                                         "name": None},
+          "현재 위치 출발: 좌표 저장 (로컬 프로젝트라 저장하기로 함)")
+    check(saved["return_point"]["place_id"] == fake_mode.STATION_ID and saved["return_point"]["lat"] is None,
+          "Google 장소 복귀 지점: place_id 만, 함께 온 좌표는 버림 (약관 14.3)")
+    check(c.get(f"/api/plans/{saved['plan_id']}").json()["origin"]["lat"] == 34.664, "다시 읽어도 그대로")
+    for name, pt in [("place 인데 place_id 없음", {"kind": "place"}), ("device 인데 좌표 없음", {"kind": "device"}),
+                     ("모르는 종류", {"kind": "home", "lat": 1, "lng": 2})]:
+        check(c.post("/api/plans", json={**body, "origin": pt}).status_code == 422, f"검증: {name} → 422")
+    no_pts = c.post("/api/plans", json=plan("지점 없음", "12:00", "13:00", day="2026-12-28")).json()
+    check(no_pts["origin"] is None and no_pts["return_point"] is None, "지점 없이 저장해도 됨 (기존 형식 그대로)")
+
+    # 기존 DB(지점 칸이 없는 plans 테이블)를 열면 칸을 더하는지
+    old = os.path.join(TMP, "old.db")
+    with sqlite3.connect(old) as con:
+        con.execute("CREATE TABLE plans (plan_id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, "
+                    "plan_date TEXT NOT NULL, start_time TEXT NOT NULL, end_time TEXT NOT NULL, area TEXT, "
+                    "source_session_id TEXT, created_at TEXT NOT NULL, updated_at TEXT)")
+        con.execute("INSERT INTO plans (title, plan_date, start_time, end_time, created_at) "
+                    "VALUES ('옛 계획', '2026-12-01', '09:00', '10:00', 'x')")
+    from app import store
+    old_plan = store.get_plan(1, db_path=old)
+    check(old_plan["title"] == "옛 계획" and old_plan["origin"] is None, "기존 DB 를 열면 지점 칸을 더하고 옛 계획은 그대로")
+
     print("\n모든 확인 통과")
 
 

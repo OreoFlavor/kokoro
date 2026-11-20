@@ -8,9 +8,9 @@
 """
 from datetime import datetime
 
-from .db import connect
+from .db import POINT_COLS, connect
 
-PLAN_COLS = ("title", "plan_date", "start_time", "end_time", "area", "source_session_id")
+PLAN_COLS = ("title", "plan_date", "start_time", "end_time", "area", "source_session_id", *POINT_COLS)
 ITEM_COLS = ("place_id", "source", "kind", "arrive", "depart")
 
 
@@ -49,18 +49,26 @@ def _read(con, plan_id: int) -> dict | None:
         return None
     items = con.execute("SELECT seq, place_id, source, kind, arrive, depart FROM plan_items "
                         "WHERE plan_id = ? ORDER BY seq", (plan_id,)).fetchall()
-    return {**dict(row), "items": [dict(r) for r in items]}
+    plan = {k: v for k, v in dict(row).items() if k not in POINT_COLS}
+    for prefix, key in (("origin", "origin"), ("return", "return_point")):
+        pt = {k: row[f"{prefix}_{k}"] for k in ("kind", "place_id", "lat", "lng")}
+        plan[key] = pt if pt["kind"] else None
+    return {**plan, "items": [dict(r) for r in items]}
 
 
 def _values(data: dict) -> tuple:
     d = {**data, "plan_date": str(data["plan_date"])}
+    for prefix, key in (("origin", "origin"), ("return", "return_point")):
+        pt = data.get(key) or {}
+        d.update({f"{prefix}_{k}": pt.get(k) for k in ("kind", "place_id", "lat", "lng")})
     return tuple(d.get(k) for k in PLAN_COLS)
 
 
 def create_plan(data: dict, db_path: str | None = None) -> tuple[dict, list[dict]]:
     """저장하고 (저장한 계획, 겹치는 계획 목록)을 돌려준다."""
     with connect(db_path) as con:
-        cur = con.execute(f"INSERT INTO plans ({', '.join(PLAN_COLS)}, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        cur = con.execute(f"INSERT INTO plans ({', '.join(PLAN_COLS)}, created_at) "
+                          f"VALUES ({', '.join('?' * (len(PLAN_COLS) + 1))})",
                           (*_values(data), _now()))
         plan_id = cur.lastrowid
         _write_items(con, plan_id, data.get("items") or [])

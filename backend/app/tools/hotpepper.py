@@ -68,7 +68,7 @@ def search_restaurants(lat: float, lng: float, keyword: str | None = None, radiu
     } for s in shops], "total_available": results.get("results_available")})
 
 
-# ── 계획 상세 표시용 가게 이름 다시 조회 (Agent Tool 아님) ──
+# ── 계획 상세 · 지도 표시용 가게 정보 다시 조회 (Agent Tool 아님) ──
 # 이용 조건: 가게 정보는 복제 저장 금지 → 계획에는 가게 id 만 두고, 보여 줄 때 다시 받는다. (한 번에 최대 20개)
 def get_shop_names(shop_ids: list[str]):
     ids = [i for i in dict.fromkeys(shop_ids or []) if i][:20]
@@ -89,4 +89,15 @@ def get_shop_names(shop_ids: list[str]):
     shops = results.get("shop", [])
     return ok({"names": {s.get("id"): s.get("name") for s in shops},
                # 한 줄 설명용 소개 문구 (같은 호출에 들어 있다 — 추가 호출 없음)
-               "catches": {s.get("id"): s.get("catch") or (s.get("genre") or {}).get("catch") or None for s in shops}})
+               "catches": {s.get("id"): s.get("catch") or (s.get("genre") or {}).get("catch") or None for s in shops},
+               # 지도 화면용 (같은 호출) — 저장하지 않는다
+               "shops": {s.get("id"): {"name": s.get("name"), "lat": _num(s.get("lat")), "lng": _num(s.get("lng")),
+                                       "url": (s.get("urls") or {}).get("pc")} for s in shops}})
+
+
+def _num(v):
+    """HotPepper 좌표는 숫자 또는 문자열로 온다"""
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None

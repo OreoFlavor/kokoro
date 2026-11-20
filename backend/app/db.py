@@ -2,6 +2,9 @@
 
 plans · plan_items — 계획 (F3015 · F3016)
     장소는 place_id(Google) · 가게 id(HotPepper)만 저장한다. 이름 · 주소는 저장하지 않는다 (NF3007 이용 조건)
+    출발 · 복귀 지점 (2026-11-20, 화면설계서 16절 결정 4): 종류(device · area · place)와
+      place 면 place_id 만, device(현재 위치) · area(지역 중심)면 좌표를 저장한다. Google 장소 좌표는 저장하지 않는다(약관 14.3).
+      현재 위치 좌표는 사용자 위치(개인정보)지만 로컬에서만 쓰는 프로젝트라 저장하기로 함 — 계획을 지우면 함께 지워진다
 
 연결은 호출마다 새로 연다. FastAPI 의 sync 엔드포인트는 스레드풀에서 돌기 때문에
 연결 하나를 스레드끼리 나눠 쓰지 않는다 (sqlite3 의 check_same_thread 문제를 피한다).
@@ -46,6 +49,7 @@ CREATE TABLE IF NOT EXISTS plans (
     source_session_id TEXT,
     created_at        TEXT NOT NULL,
     updated_at        TEXT
+    -- origin_* · return_* 칸은 POINT_COLS 로 더한다 (기존 DB 에도 같은 방법으로 붙도록)
 );
 CREATE INDEX IF NOT EXISTS idx_plans_date ON plans(plan_date, start_time);
 CREATE TABLE IF NOT EXISTS plan_items (
@@ -60,6 +64,18 @@ CREATE TABLE IF NOT EXISTS plan_items (
 );
 """
 
+# 출발 · 복귀 지점 칸 — 기존 planner.db 에는 없으므로 열 때 없으면 ALTER TABLE 로 더한다
+POINT_COLS = {f"{p}_{k}": t for p in ("origin", "return")
+              for k, t in (("kind", "TEXT"), ("place_id", "TEXT"), ("lat", "REAL"), ("lng", "REAL"))}
+
+
+def _migrate(con):
+    have = {r[1] for r in con.execute("PRAGMA table_info(plans)")}
+    for col, typ in POINT_COLS.items():
+        if col not in have:
+            con.execute(f"ALTER TABLE plans ADD COLUMN {col} {typ}")
+
+
 @contextmanager
 def connect(path: str | None = None):
     """with connect() as con: … — 정상 종료면 commit, 예외면 rollback, 끝나면 닫는다.
@@ -69,6 +85,7 @@ def connect(path: str | None = None):
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA foreign_keys = ON")       # 계획을 지우면 plan_items 도 함께 지운다
         con.executescript(SCHEMA)
+        _migrate(con)
         with con:
             yield con
 
