@@ -10,7 +10,7 @@ from .places import _google
 
 ROUTE_MATRIX_URL = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix"
 COMPUTE_ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
-MAX_POINTS = 10           # 도보 일정이므로 지점(현재 위치 · 복귀 지점 포함)은 최대 10곳
+MAX_POINTS = 14           # 지점(출발 · 판단 후보 최대 10곳 · 식사 후보 2곳 · 복귀) 최대 14곳 — 14×14 = 196 요소(Route Matrix 한도 625 안)
 MAX_INTERMEDIATES = 10    # Compute Routes 경유지 — 11곳부터는 Pro 등급이 된다
 
 

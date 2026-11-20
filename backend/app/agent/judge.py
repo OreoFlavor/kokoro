@@ -10,11 +10,18 @@
     역산 기준: 늦어도 출발할 시각ᵢ = 복귀 시각 − (i 이후 남은 도보 합) − (i 이후 남은 체류 합)
 """
 import re
-from itertools import permutations
 
 RAIN_POP = 60                 # 이 이상이면 실외 불가 (%)
 SLOT_MIN = 180                # OpenWeatherMap 예보 구간 길이 (3시간)
-JUDGE_POOL = 4                # 순서를 계산할 후보 수 (4곳이면 최대 24가지)
+JUDGE_POOL = 10               # 순서를 계산할 후보 수 상한 (요청한 곳 수에 맞춰 pool_size() 만큼만 씀)
+SEARCH_NODE_CAP = 200_000     # 순서 탐색에서 살펴볼 지점 수 상한 (넘으면 그때까지 찾은 가장 좋은 코스로)
+
+
+def pool_size(counts) -> int:
+    """판단에 쓸 후보 수: 요청한 가장 큰 곳 수 + 1(예비 1곳), 최소 4 · 최대 JUDGE_POOL.
+    2~3곳 요청은 지금처럼 4곳만 상세 조회 · 도보 시간 계산을 하고, 5곳이면 6곳, 9곳 이상이면 10곳."""
+    need = max([c for c in counts or [] if c is not None] or [0])
+    return min(JUDGE_POOL, max(4, need + 1))
 EXCLUDE_TYPES = {"wholesaler"}    # 관광 후보가 아닌 유형 (설계 시험에서 도매시장이 섞였던 문제)
 
 # 영업시간 정보가 없어도 코스에 넣는 야외 명소 (11-19 결정) — 경내 · 거리 · 공원은 보통 늘 열려 있다.
@@ -258,28 +265,30 @@ def judge(*, places, walks, slots, now_min, deadline_min, origin, return_label,
 def _judge(*, places, walks, slots, now_min, deadline_min, origin, return_label, counts, stay_override, must,
            meals=None):
     usable, excluded = filter_candidates(places, now_min)
-    pool, reserve = usable[:JUDGE_POOL], usable[JUDGE_POOL:]
+    size = pool_size(counts)
+    pool, reserve = usable[:size], usable[size:]
     stays = {p["place_id"]: (stay_override or stay_min(p.get("types"))) for p in usable}
     stays.update({m["place_id"]: MEAL_STAY for m in meals or []})
 
-    failures, kinds, tried, why = {}, set(), 0, {}
+    failures, kinds, why = {}, set(), {}
+    stats = {"tried": 0}
+
+    def fail_at(f):
+        failures[f["place_id"]] = failures.get(f["place_id"], 0) + 1
+        kinds.add(f["kind"])
+        why.setdefault(f["place_id"], f["detail"])
+
     for k in counts:
         if k > len(pool) or k < 0:
             continue
+        order = _search(pool, k, meals, must, now_min=now_min, deadline_min=deadline_min, origin=origin,
+                        return_label=return_label, walks=walks, slots=slots, stays=stays, on_fail=fail_at, stats=stats)
         best = None
-        for order in _orders(pool, k, meals):
-            if must and not any(p["place_id"] in must for p in order):   # 더해 달라고 한 종류가 없는 순서는 건너뜀
-                continue
-            tried += 1
-            course, fail = simulate(order, now_min=now_min, deadline_min=deadline_min, origin=origin,
-                                    return_label=return_label, walks=walks, slots=slots, stays=stays)
-            if fail:
-                failures[fail["place_id"]] = failures.get(fail["place_id"], 0) + 1
-                kinds.add(fail["kind"])
-                why.setdefault(fail["place_id"], fail["detail"])
-                continue
-            if best is None or course["total_walk"] < best["total_walk"]:
-                best = course
+        if order is not None:
+            # 고른 순서는 기존 계산(simulate)으로 다시 계산해 코스 형식을 그대로 만든다
+            best, _ = simulate(order, now_min=now_min, deadline_min=deadline_min, origin=origin,
+                               return_label=return_label, walks=walks, slots=slots, stays=stays)
+        tried = stats["tried"]
         if best:
             latest = latest_departures(best, deadline_min)
             for s, ld in zip(best["stops"], latest):
@@ -295,20 +304,94 @@ def _judge(*, places, walks, slots, now_min, deadline_min, origin, return_label,
     names = {p["place_id"]: p.get("name") for p in usable}
     return {"feasible": False, "count": None, "course": None, "excluded": excluded,
             "pool": [p["place_id"] for p in pool], "reserve": [p["place_id"] for p in reserve],
-            "tried_orders": tried, "failures": failures, "fail_kinds": sorted(kinds),
+            "tried_orders": stats["tried"], "failures": failures, "fail_kinds": sorted(kinds),
             "failure_names": {names.get(pid, pid): n for pid, n in failures.items()},
             "short_of_candidates": not any(0 <= k <= len(pool) for k in counts)}
 
 
-def _orders(pool, k, meals):
-    """방문 순서들. 식사가 있으면 장소 k곳 순서마다 식사 1곳을 모든 자리(앞 · 사이 · 끝)에 끼운다"""
-    for order in permutations(pool, k):
-        if not meals:
-            yield order
-            continue
-        for m in meals:
-            for pos in range(k + 1):
-                yield order[:pos] + (m,) + order[pos:]
+def _stop_fail(p, a, d, slots):
+    """장소 하나의 조건 (simulate 와 같은 규칙) — 어기면 실패 정보, 지키면 None"""
+    pid = p["place_id"]
+    mw = p.get("meal_window")
+    if mw and not (mw[0] <= a <= mw[1]):
+        return {"place_id": pid, "kind": "meal_time",
+                "detail": f"식사 도착 {min_to_hm(a)}이 식사 시간대({min_to_hm(mw[0])}~{min_to_hm(mw[1])}) 밖"}
+    if not p.get("open_air") and not _in_hours(a, d, p["open_hours"]):
+        opens = min(hm_to_min(o) for o, _ in p["open_hours"])
+        hours = ", ".join(f"{o}~{c}" for o, c in p["open_hours"])
+        return {"place_id": pid, "kind": "not_open" if a < opens else "closes",
+                "detail": f"{min_to_hm(a)} 도착 · {min_to_hm(d)} 출발이 영업 구간({hours}) 밖"}
+    if not p.get("indoor") and _rainy(a, d, slots):
+        return {"place_id": pid, "kind": "rain", "detail": f"{min_to_hm(a)}~{min_to_hm(d)} 강수확률 {RAIN_POP}% 이상 구간 (실외)"}
+    return None
+
+
+def _search(pool, k, meals, must, *, now_min, deadline_min, origin, return_label, walks, slots, stays, on_fail, stats):
+    """장소 k곳(+ 식사가 있으면 식사 1곳을 아무 자리에)의 방문 순서 중 총 도보가 가장 짧은 것 → 순서(튜플) 또는 None.
+    모든 순열을 다 계산하지 않고 한 곳씩 이어 가며(깊이 우선) 조건을 바로 확인한다:
+      · 그 자리에서 영업시간 · 비 · 식사 시간대를 어기면 그 뒤는 보지 않음 (실패 사유는 on_fail 로 기록)
+      · 지금까지 도보 합이 이미 찾은 코스의 총 도보 이상이면 그 뒤는 보지 않음 (더 좋아질 수 없음)
+      · 가까운 곳부터 이어 가 좋은 코스를 일찍 찾게 함
+    후보 10곳 · 5곳 코스처럼 순열이 수만 가지여도 대부분 일찍 잘린다. 그래도 SEARCH_NODE_CAP 을 넘으면 멈추고 찾은 것 중 최선을 쓴다."""
+    target = k + (1 if meals else 0)
+    best = {"walk": float("inf"), "order": None}
+    nodes = [0]
+
+    def dfs(order, used, t, prev, walk_sum, meal_used, n_places):
+        if nodes[0] >= SEARCH_NODE_CAP:
+            return
+        nodes[0] += 1
+        if len(order) == target:
+            if must and not any(p["place_id"] in must for p in order):   # 더해 달라고 한 종류가 없는 순서는 건너뜀
+                return
+            stats["tried"] += 1
+            w_back = walks.get((prev, return_label))
+            if w_back is None:
+                on_fail({"place_id": prev, "kind": "no_route", "detail": "복귀 도보 경로를 계산하지 못함"})
+                return
+            back = t + w_back
+            if back > deadline_min:
+                # 복귀 초과는 체류가 가장 긴 곳 탓으로 센다 (들를 곳이 없으면 복귀 자체가 늦음)
+                blame = max(order, key=lambda p: stays[p["place_id"]])["place_id"] if order else "(복귀)"
+                on_fail({"place_id": blame, "kind": "return_late",
+                         "detail": f"복귀 예상 {min_to_hm(back)} > 복귀 시각 {min_to_hm(deadline_min)}"})
+                return
+            if walk_sum + w_back < best["walk"]:
+                best["walk"], best["order"] = walk_sum + w_back, tuple(order)
+            return
+        nxt = [p for p in pool if p["place_id"] not in used] if n_places < k else []
+        if meals and not meal_used:
+            nxt += list(meals)
+        nxt.sort(key=lambda p: walks.get((prev, p["place_id"]), float("inf")))
+        for p in nxt:
+            pid = p["place_id"]
+            w = walks.get((prev, pid))
+            if w is None:
+                stats["tried"] += 1
+                on_fail({"place_id": pid, "kind": "no_route", "detail": "도보 경로를 계산하지 못함"})
+                continue
+            if walk_sum + w >= best["walk"]:
+                continue
+            a = t + w
+            d = a + stays[pid]
+            if d > deadline_min:          # 머물다 나오기만 해도 복귀 시각을 넘김 → 그 뒤 어떤 순서도 불가
+                stats["tried"] += 1
+                on_fail({"place_id": pid, "kind": "return_late",
+                         "detail": f"출발 {min_to_hm(d)}이 복귀 시각 {min_to_hm(deadline_min)}보다 늦음"})
+                continue
+            f = _stop_fail(p, a, d, slots)
+            if f:
+                stats["tried"] += 1
+                on_fail(f)
+                continue
+            is_meal = bool(p.get("meal"))
+            order.append(p); used.add(pid)
+            dfs(order, used, d, pid, walk_sum + w, meal_used or is_meal, n_places + (0 if is_meal else 1))
+            order.pop(); used.discard(pid)
+
+    dfs([], set(), now_min, origin, 0, False, 0)
+    stats["capped"] = stats.get("capped", False) or nodes[0] >= SEARCH_NODE_CAP
+    return best["order"]
 
 
 def _fmt_course(c):

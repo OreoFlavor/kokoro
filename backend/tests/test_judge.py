@@ -127,6 +127,78 @@ def test_shops():
     assert r[0]["status"] == "판단 불가"                                 # 환율이 없으면 지어내지 않는다
 
 
+# ── 후보 10곳 · 순서 탐색 (2026-11-20: JUDGE_POOL 4 → 10, 순열 전수 계산 → 깊이 우선 + 가지치기) ──
+def _brute_best(places, walks, slots, now_min, deadline_min, k):
+    """예전 방식(모든 순열 계산)으로 구한 최소 총 도보 — 탐색 결과와 같은지 비교용"""
+    from itertools import permutations
+    from app.agent.judge import simulate
+    usable, _ = filter_candidates(places, now_min)
+    stays = {p["place_id"]: stay_min(p.get("types")) for p in usable}
+    best = None
+    for order in permutations(usable, k):
+        c, f = simulate(order, now_min=now_min, deadline_min=deadline_min, origin="O", return_label="O",
+                        walks=walks, slots=slots, stays=stays)
+        if c and (best is None or c["total_walk"] < best):
+            best = c["total_walk"]
+    return best
+
+
+def test_pool_size_follows_requested_count():
+    from app.agent.judge import JUDGE_POOL, pool_size
+    assert pool_size([3, 2]) == 4 and pool_size([2]) == 4          # 평소(2~3곳)는 예전처럼 4곳만 조회 · 계산
+    assert pool_size([5]) == 6 and pool_size([7, 6, 5]) == 8       # 요청한 가장 큰 수 + 예비 1곳
+    assert pool_size([9]) == JUDGE_POOL == 10 and pool_size([12]) == 10
+
+
+def test_five_places_course():
+    # 예전에는 후보를 4곳만 써서 5곳 코스가 늘 불가였다
+    places = [place(x, [("09:00", "22:00")]) for x in "ABCDEF"]       # 박물관 60분
+    walks = walks_all(["O", *"ABCDEF"], 5)
+    r = judge(places=places, walks=walks, slots=[], now_min=NOW, deadline_min=hm_to_min("22:00"),
+              origin="O", return_label="O", counts=[5])
+    assert r["feasible"] and r["count"] == 5 and len(r["pool"]) == 6
+    # 시간이 모자라면 정확히 5곳은 불가 (곳 수를 줄이지 않는다)
+    r = judge(places=places, walks=walks, slots=[], now_min=NOW, deadline_min=hm_to_min("19:00"),
+              origin="O", return_label="O", counts=[5])
+    assert not r["feasible"] and not r["short_of_candidates"]
+
+
+def test_search_matches_brute_force():
+    # 거리가 제각각인 후보 6곳 · 영업시간 섞임 — 탐색이 고른 총 도보가 모든 순열을 계산한 최솟값과 같아야 한다
+    import random
+    rnd = random.Random(7)
+    ids = list("ABCDEF")
+    for trial in range(30):
+        places = [place(x, [(rnd.choice(["09:00", "15:00", "16:00"]), rnd.choice(["17:00", "18:00", "22:00"]))],
+                        types=rnd.choice([("museum",), ("park",), ("cafe",)])) for x in ids]
+        pts = ["O", *ids]
+        walks = {(a, b): rnd.randint(3, 25) for a in pts for b in pts if a != b}
+        deadline = hm_to_min(rnd.choice(["18:00", "19:30", "21:00"]))
+        for k in (2, 3, 4):
+            r = judge(places=places, walks=walks, slots=[], now_min=NOW, deadline_min=deadline,
+                      origin="O", return_label="O", counts=[k])
+            # 판단은 pool_size 만큼만 쓰므로 같은 후보로 비교
+            from app.agent.judge import pool_size
+            usable, _ = filter_candidates(places, NOW)
+            pool_ids = [p["place_id"] for p in usable[:pool_size([k])]]
+            want = _brute_best([p for p in places if p["place_id"] in pool_ids], walks, [], NOW, deadline, k)
+            got = r["course"]["total_walk"] if r["feasible"] else None
+            assert got == want, (trial, k, got, want)
+
+
+def test_ten_candidates_fast():
+    # 후보 10곳에서 9곳 코스 — 순열은 360만 가지지만 가지치기로 금방 끝나야 한다
+    import time
+    places = [place(x, [("00:00", "24:00")], types=["park"]) for x in "ABCDEFGHIJ"]   # 공원 20분
+    walks = walks_all(["O", *"ABCDEFGHIJ"], 5)
+    t0 = time.perf_counter()
+    r = judge(places=places, walks=walks, slots=[], now_min=NOW, deadline_min=hm_to_min("23:00"),
+              origin="O", return_label="O", counts=[9])
+    took = time.perf_counter() - t0
+    assert r["feasible"] and r["count"] == 9 and len(r["pool"]) == 10
+    assert took < 3, f"{took:.2f}s"
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

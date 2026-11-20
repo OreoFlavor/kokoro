@@ -11,7 +11,7 @@ from datetime import datetime
 from .. import config
 from ..tools import TOOLS, fail
 from ..tools.common import AREAS, JST
-from .judge import (EXCLUDE_TYPES, JUDGE_POOL, MEAL_NAMES, MEAL_WINDOWS, _rainy, filter_candidates, hm_to_min, judge_shops,
+from .judge import (EXCLUDE_TYPES, pool_size, MEAL_NAMES, MEAL_WINDOWS, _rainy, filter_candidates, hm_to_min, judge_shops,
                     meal_places, min_to_hm)
 from .memory import MAX_TURNS
 
@@ -19,7 +19,8 @@ from .memory import MAX_TURNS
 # 처음(11-18 기획 검증)에는 "관광 명소"가 24시간 공원 위주라 박물관 · 시장 · 전망대만 썼지만,
 # 11-19 실제 조회에서 센소지 · 신주쿠 교엔 · 신사 같은 대표 볼거리가 빠지는 것을 확인해 넓혔다
 DEFAULT_KINDS = ["관광 명소", "사찰 신사", "박물관", "전망대", "시장"]
-PER_KIND = 2                                   # 검색어마다 후보 몇 곳
+PER_KIND = 2                                   # 검색어마다 후보 몇 곳 (평소)
+PER_KIND_MANY = 3                              # 판단 후보가 7곳 이상 필요할 때(6곳 이상 요청) — 5종류 × 3 = 15곳
 DEFAULT_RADIUS = 1.0
 MAX_RADIUS = 2.0
 RADIUS_STEP = 0.5
@@ -49,6 +50,13 @@ def counts_of(cond) -> list:
     hi = cond.get("count_max") or 3
     lo = cond.get("count_min") or (2 if not cond.get("count_max") else hi)
     return list(range(hi, max(lo, 1) - 1, -1))
+
+
+def counts_for(state, cond) -> list:
+    """이번 판단에서 시도할 곳 수 — "30분 더"(resume)면 남은 곳 전부 → 하나씩 빼며 → 바로 복귀까지, 아니면 counts_of"""
+    if state.get("resume"):
+        return list(range(len(state["resume"]["remaining"]), -1, -1))
+    return counts_of(cond)
 
 
 def deadline_of(cond, now: datetime):
@@ -415,6 +423,7 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
                 seen = ({r["place_id"] for r in s["replaced"]} | {s["return_point"].get("place_id")}
                         | set(s.get("avoid") or []))                      # "다른 곳": 이미 추천한 곳 제외
                 per_kind, basis = [], None
+                take = PER_KIND_MANY if pool_size(counts_for(s, cond)) > 6 else PER_KIND   # 많이 요청할 때만 종류마다 더 받음
                 for kw in kinds:
                     out = run_tool(s, "search_spots", **where_args(cond, s), query=kw,
                                    radius_km=cond.get("radius_km", DEFAULT_RADIUS),
@@ -429,17 +438,17 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
                     # 검색 순서(관련도)는 그대로 두되, 평점 · 리뷰 수가 기준보다 낮거나 모르는 곳은 뒤로 (안정 정렬)
                     # + 인기 장소는 종류마다 1곳만 맨 앞으로 (모두 당기면 같은 경내 · 같은 명소만 칸을 차지한다)
                     ranked = promote_popular(sorted(ok_spots, key=low_signal))
-                    picked = [{**sp, "kind_query": kw} for sp in ranked[:PER_KIND]]   # 어느 검색어로 찾았는지 (더하기 판단용)
+                    picked = [{**sp, "kind_query": kw} for sp in ranked[:take]]   # 어느 검색어로 찾았는지 (더하기 판단용)
                     seen |= {sp["place_id"] for sp in picked}
                     per_kind.append(picked)
-                    demoted = sum(1 for sp in ok_spots[:PER_KIND] if low_signal(sp))
+                    demoted = sum(1 for sp in ok_spots[:take] if low_signal(sp))
                     ev.append(f"search_spots('{kw}', 반경 {out['data']['searched']['radius_km']}km) → "
                               f"{len(out['data']['spots'])}곳 중 {len(picked)}곳"
                               + (f" (평점 · 리뷰가 적은 {demoted}곳은 뒤로)" if demoted else "")
                               + (f" (인기 장소 {ranked[0]['name']} 앞으로)" if ranked and ranked[0].get("_promoted") else ""))
                 # 종류를 번갈아 채운다 (관광 명소1 → 사찰 신사1 → 박물관1 → … → 관광 명소2 …)
-                # 상세 조회가 판단할 4곳에서 멈추므로, 한 종류가 앞자리를 다 차지하지 않게
-                found = [lst[i] for i in range(PER_KIND) for lst in per_kind if i < len(lst)]
+                # 상세 조회가 판단할 후보 수(pool_size, 보통 4곳)에서 멈추므로, 한 종류가 앞자리를 다 차지하지 않게
+                found = [lst[i] for i in range(take) for lst in per_kind if i < len(lst)]
                 # 재검색이면 새 결과로 바꾸되, 이미 상세를 받은 후보는 뒤에 이어 둔다 (캐시 재사용)
                 keep = [c for c in s["candidates"] if c["place_id"] not in {f["place_id"] for f in found}
                         and not (cond.get("indoor_only") and not c.get("indoor"))]
@@ -461,7 +470,7 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
                 for c in s["candidates"]:
                     fetched = [x for x in s["candidates"] if x["place_id"] in s["details"]]
                     usable, _ = filter_candidates([_place_of(x, s["details"]) for x in fetched], now_min)
-                    if len(usable) >= JUDGE_POOL:
+                    if len(usable) >= pool_size(counts_for(s, cond)):   # 요청한 곳 수에 맞춘 후보 수까지만
                         break
                     if c["place_id"] in s["details"]:
                         continue
@@ -481,7 +490,7 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
                 now_min = start_min_of(s)
                 fetched = [x for x in s["candidates"] if x["place_id"] in s["details"]]
                 usable, _ = filter_candidates([_place_of(x, s["details"]) for x in fetched], now_min)
-                pool = [p["place_id"] for p in usable[:JUDGE_POOL]]
+                pool = [p["place_id"] for p in usable[:pool_size(counts_for(s, cond))]]   # 판단(_judge)과 같은 후보 수
                 o, r = s["origin"], s["return_point"]
                 meals = meal_candidates(s, cond)                          # 코스에 식사를 넣을 때 그 가게 좌표도
                 labels = ([o["label"]] + pool + [m["place_id"] for m in meals]
@@ -551,8 +560,7 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
         o, r = state["origin"], state["return_point"]
         j = judge_fn(places=places, walks=walks, slots=state["slots"], now_min=now_min,
                      deadline_min=deadline_of(cond, now), origin=o["label"], return_label=r["label"],
-                     counts=(list(range(len(state["resume"]["remaining"]), -1, -1)) if state.get("resume")
-                             else counts_of(cond)),          # "30분 더"면 남은 곳 전부 → 하나씩 빼며 → 바로 복귀까지
+                     counts=counts_for(state, cond),   # "30분 더"면 남은 곳 전부 → 하나씩 빼며 → 바로 복귀까지
                      must_any=must_of(cond, state), meals=meal_candidates(state, cond) or None)
         shops = []
         in_course = {st.get("shop_id") for st in (j.get("course") or {}).get("stops", []) if st.get("meal")}
