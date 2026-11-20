@@ -54,6 +54,8 @@ def search_restaurants(lat: float, lng: float, keyword: str | None = None, radiu
         return fail("NO_DATA", "주변에 조건에 맞는 식당이 없습니다.")
     return ok({"shops": [{                            # 판단에 쓸 값만
         "id": s.get("id"), "name": s.get("name"), "genre": (s.get("genre") or {}).get("name"),
+        # 가게 소개 문구(일본어 원문) — 화면 한 줄 설명용. 판단에는 쓰지 않는다
+        "catch": s.get("catch") or (s.get("genre") or {}).get("catch") or None,
         "open_text": s.get("open") or None,           # 자유 형식 문자열 — 판단 단계에서 파싱
         "close_text": s.get("close") or None,
         # 예산 판단은 정해진 17단계 구간(code · name, 예: B002 "2001～3000円")으로 한다.
@@ -84,4 +86,7 @@ def get_shop_names(shop_ids: list[str]):
         return fail("UPSTREAM_ERROR", "HotPepper API를 부르지 못했습니다.")
     if results.get("error"):
         return fail("UPSTREAM_ERROR", "HotPepper에서 가게 이름을 받지 못했습니다.")
-    return ok({"names": {s.get("id"): s.get("name") for s in results.get("shop", [])}})
+    shops = results.get("shop", [])
+    return ok({"names": {s.get("id"): s.get("name") for s in shops},
+               # 한 줄 설명용 소개 문구 (같은 호출에 들어 있다 — 추가 호출 없음)
+               "catches": {s.get("id"): s.get("catch") or (s.get("genre") or {}).get("catch") or None for s in shops}})

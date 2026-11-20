@@ -375,7 +375,8 @@ def make_nodes(llm_analyze, llm_answer, emit, judge_fn):
                 s["origin"] = {"label": st["place_id"], "place_id": st["place_id"], "name": st["name"],
                                "lat": st.get("lat"), "lng": st.get("lng")}
                 s["return_point"] = dict(mem.get("return_point") or s["origin"])
-                s["candidates"] = [{k: x.get(k) for k in ("place_id", "name", "types", "indoor", "lat", "lng")}
+                s["candidates"] = [{k: x.get(k) for k in ("place_id", "name", "types", "indoor", "lat", "lng",
+                                                          "rating", "reviews")}
                                    for x in r["remaining"]]
                 ev.append(f"Memory → 현재 장소 {st['name']}, 남은 장소 {len(r['remaining'])}곳")
 
@@ -621,7 +622,7 @@ def build_memory(state, answer) -> dict:
     if j.get("feasible"):
         info = {c["place_id"]: c for c in state.get("candidates", [])}
         new = [{"place_id": s["place_id"], "name": s["name"], "arrive": s["arrive"], "depart": s["depart"],
-                **{k: info.get(s["place_id"], {}).get(k) for k in ("types", "indoor", "lat", "lng")},
+                **{k: info.get(s["place_id"], {}).get(k) for k in ("types", "indoor", "lat", "lng", "rating", "reviews")},
                 **({"meal": True, "shop_id": s.get("shop_id")} if s.get("meal") else {})}
                for s in j["course"]["stops"]]
         r = state.get("resume")

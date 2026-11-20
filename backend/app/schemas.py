@@ -34,6 +34,7 @@ class PlanItemIn(BaseModel):
 class PlanItemOut(PlanItemIn):
     seq: int
     name: str | None = None        # 저장하지 않는다. names=true 로 조회할 때만 채운다
+    summary: str | None = None     # 한 줄 설명 (저장하지 않음, names=true 일 때만). Google: 유형 · 실내/야외, HotPepper: 가게 소개 문구
 
 
 class PlanIn(BaseModel):
@@ -109,6 +110,7 @@ class ChatIn(BaseModel):
 class Stop(BaseModel):
     place_id: str
     name: str | None = None          # 응답에만 싣는다 (저장하지 않음)
+    summary: str | None = None       # 한 줄 설명 — 관광지: 유형 · 실내/야외 · 평점, 식사: HotPepper 가게 소개 문구(일본어). 없으면 None
     indoor: bool = False
     walk_from_prev: int | None = None
     arrive: str
@@ -161,6 +163,7 @@ class Shop(BaseModel):
     url: str | None = None
     genre: str | None = None
     budget: str | None = None
+    summary: str | None = None       # HotPepper 가게 소개 문구 (일본어 원문). 없으면 None
 
 
 class TraceItem(BaseModel):

@@ -17,6 +17,7 @@ from .. import config
 from ..agent import make_graph, run_agent
 from ..agent.judge import hm_to_min
 from ..events import BUS, collect
+from ..place_summary import shop_summary, spot_summary
 from ..schemas import ChatIn, ChatOut, PlanIn
 from ..tools.common import JST
 
@@ -61,7 +62,11 @@ def _course(s: dict) -> dict | None:
         return None
     c = j["course"]
     ret = s.get("return_point") or {}
-    return {**c, "return_point": ret.get("name"),
+    info = {x["place_id"]: x for x in s.get("candidates") or []}
+    stops = [{**st, "summary": shop_summary(st.get("catch")) if st.get("meal") else
+              spot_summary(*(info.get(st["place_id"], {}).get(k) for k in ("types", "rating", "reviews")))}
+             for st in c.get("stops") or []]
+    return {**c, "stops": stops, "return_point": ret.get("name"),
             "origin_point": _map_point(s.get("origin")), "end_point": _map_point(ret)}
 
 
@@ -83,7 +88,8 @@ def _excluded(s: dict) -> list[dict]:
 
 def _shops(s: dict) -> list[dict]:
     return [{"name": x.get("name"), "status": x.get("status"), "reasons": x.get("reasons") or [],
-             "address": x.get("address"), "url": x.get("url"), "genre": x.get("genre"), "budget": x.get("budget_name")}
+             "address": x.get("address"), "url": x.get("url"), "genre": x.get("genre"), "budget": x.get("budget_name"),
+             "summary": shop_summary(x.get("catch"))}
             for x in s.get("shops") or []]
 
 

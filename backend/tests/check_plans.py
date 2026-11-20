@@ -75,6 +75,10 @@ def main():
     print("   다시 조회한 이름:", [i["name"] for i in n["items"]])
     check([i["name"] for i in n["items"]] == ["가짜 미술관 A", "가짜 시장 B", "가짜 이자카야 가"] and not n.get("names_warning"),
           "names=true → Google 2곳 · HotPepper 1곳 이름을 다시 받아 붙임")
+    print("   한 줄 설명:", [i["summary"] for i in n["items"]])
+    check(n["items"][0]["summary"] and "박물관" in n["items"][0]["summary"] and n["items"][2]["summary"] == "(가짜) 難波駅すぐ 名物串カツ",
+          "names=true → 한 줄 설명도 같은 호출로 (Google 유형 · HotPepper 가게 소개 문구)")
+    check(all(i.get("summary") is None for i in d["items"]), "기본 상세에는 한 줄 설명도 없다 (저장하지 않음)")
     with sqlite3.connect(DB) as con:
         cols = [r[1] for t in ("plans", "plan_items") for r in con.execute(f"PRAGMA table_info({t})")]
         dump = " ".join(str(v) for t in ("plans", "plan_items") for row in con.execute(f"SELECT * FROM {t}") for v in row)

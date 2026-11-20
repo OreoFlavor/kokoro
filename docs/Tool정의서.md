@@ -1,4 +1,4 @@
-# Tool 정의서 (초안) — 일본 즉흥 도보 플래너
+# Tool 정의서 (초안) — 어쩌다 마주친 일본
 
 > 제출 산출물 **3) Tool 정의서**입니다(요구사항정의서 6장). `backend/app/tools/`에 구현된 내용을 기준으로 씁니다.
 > 산출물 항목: ① Tool별 이름 · 설명 · 입력 파라미터 · 출력 구조 ② 실패 케이스와 처리 방식 ③ 등록 및 확장 방법
@@ -91,7 +91,7 @@
 | 외부 API | HotPepper グルメ API (`format=json`) |
 | 언제 쓰는가 | **식사**를 말했을 때(식당 목록 — 그중 영업시간 · 예산을 판단할 수 있는 2곳은 **코스 시간표의 식사 후보**가 됨), 또는 **카페 · 디저트**를 말했을 때(카페 목록, `genre=G014`). 둘 다면 따로 두 번 불러 합침(각 3곳). search_spots가 준 좌표나 현재 위치를 넘김 |
 | 입력 | `lat`, `lng` (필수), `keyword` (**일본어만** 넘김 — 한국어면 결과가 비어 Agent가 버림. 예: 居酒屋 · ラーメン), `radius_m` (300 · 500 · 1000 · 2000 · 3000), `genre` (`G014` = カフェ・スイーツ. 장르 마스터 API 로 11-19 확인한 17개 중 지금 쓰는 것) |
-| 출력 | `shops[]`: `id`, `name`, `genre`, `open_text`, `close_text`, `budget_code`, `budget_name`, `budget_text`, `address`, `lat`, `lng`, `url` / `total_available` |
+| 출력 | `shops[]`: `id`, `name`, `genre`, `open_text`, `close_text`, `budget_code`, `budget_name`, `budget_text`, `address`, `lat`, `lng`, `url`, `catch`(가게 소개 문구 · 일본어, 없으면 장르 소개 문구, 둘 다 없으면 `None`. 화면 한 줄 설명용, 판단에 안 씀) / `total_available` |
 | 예산 | 판단에는 `budget_code` · `budget_name`(정해진 17단계 구간, 예: B002 "2001～3000円")을 씀. `budget_text`(average)는 자유 형식이라 화면 표시용으로만 씀. 없으면 `None` → 판단 불가 |
 | 실패 | 좌표 없음 · 반경 값 오류 · 모르는 장르 코드 → `BAD_ARGUMENT` / 본문 오류 2000 → `INVALID_KEY`, 3000 → `BAD_ARGUMENT` / 결과 없음 → `NO_DATA` |
 | 비고 | **오류도 HTTP 200** → 본문 `results.error` 확인. `open_text`는 자유 형식(「火: 11:00～21:00水、木…」, 「翌0:00」)이라 판단 단계 파서가 해석. 해석 못 하면 판단 불가. `close_text`에 광고 문구가 섞일 수 있음 |

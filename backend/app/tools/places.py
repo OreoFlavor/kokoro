@@ -181,7 +181,10 @@ def get_spot_detail(place_id: str, visit_date: str):
 def get_place_name(place_id: str):
     if not place_id:
         return fail("BAD_ARGUMENT", "place_id는 필수입니다.")
-    body, err = _google("GET", PLACES_DETAIL_URL.format(place_id=place_id) + "?languageCode=ko", "id,displayName")
+    # types 는 Essentials 필드라 displayName(Pro)과 함께 받아도 요금 등급이 그대로다 (한 줄 설명용).
+    # 평점 · 리뷰 수는 Enterprise 등급이라 여기서는 받지 않는다.
+    body, err = _google("GET", PLACES_DETAIL_URL.format(place_id=place_id) + "?languageCode=ko", "id,displayName,types")
     if err:
         return err
-    return ok({"place_id": body.get("id", place_id), "name": (body.get("displayName") or {}).get("text")})
+    return ok({"place_id": body.get("id", place_id), "name": (body.get("displayName") or {}).get("text"),
+               "types": body.get("types") or []})

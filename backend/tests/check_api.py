@@ -80,6 +80,9 @@ def main():
     check(out["status"] == "ok" and out["answer"] and sid, "세션 번호 없이 보내면 새로 만들어 돌려줌")
     check(out["course"] and len(out["course"]["stops"]) >= 2, f"코스 {len(out['course']['stops'])}곳 (도착 · 출발 · 늦어도 출발)")
     check(all(s["latest_depart"] for s in out["course"]["stops"]), "장소마다 늦어도 출발할 시각")
+    print("   한 줄 설명:", [(s["name"], s["summary"]) for s in out["course"]["stops"]])
+    check(all(s["summary"] for s in out["course"]["stops"] if not s["meal"]),
+          "관광지마다 한 줄 설명 (유형 · 실내/야외 · 평점 — 받은 값으로만)")
     check(out["excluded"] and all(e["reason"] for e in out["excluded"]), "제외한 후보에 사유")
     ev = events(out)
     check(ev[0] == "session.start" and ev[-1] == "session.end", "trace 가 session.start ~ session.end 실행 순서")
