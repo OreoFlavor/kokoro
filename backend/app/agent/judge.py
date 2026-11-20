@@ -193,6 +193,7 @@ def simulate(order, *, now_min, deadline_min, origin, return_label, walks, slots
         stops.append({"place_id": pid, "name": p.get("name"), "indoor": bool(p.get("indoor")),
                       "walk_from_prev": w, "arrive": a, "depart": d, "stay": stays[pid], "close": close,
                       "open_air": p.get("open_air"),           # 영업시간 정보 없음 — 폐장 없이 계산한 야외 명소
+                      "lat": p.get("lat"), "lng": p.get("lng"),   # 화면 지도 마커용 (계산에는 쓰지 않음, 저장하지 않음)
                       **({"meal": True, **{k: p.get(k) for k in MEAL_FIELDS}} if p.get("meal") else {})})
         total_walk += w
         t, prev = d, pid

@@ -60,7 +60,16 @@ def _course(s: dict) -> dict | None:
     if not s.get("feasible") or not j.get("course"):
         return None
     c = j["course"]
-    return {**c, "return_point": (s.get("return_point") or {}).get("name")}
+    ret = s.get("return_point") or {}
+    return {**c, "return_point": ret.get("name"),
+            "origin_point": _map_point(s.get("origin")), "end_point": _map_point(ret)}
+
+
+def _map_point(p: dict | None) -> dict | None:
+    """지도 마커용 지점 (이름 · 좌표만). 좌표가 없으면 None"""
+    if not p or p.get("lat") is None or p.get("lng") is None:
+        return None
+    return {"name": p.get("name"), "lat": p["lat"], "lng": p["lng"]}
 
 
 def _excluded(s: dict) -> list[dict]:

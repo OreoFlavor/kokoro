@@ -638,6 +638,7 @@ def build_memory(state, answer) -> dict:
 def _place_of(c, details):
     d = details.get(c["place_id"])
     return {"place_id": c["place_id"], "name": c.get("name"), "types": c.get("types"), "indoor": c.get("indoor"),
+            "lat": c.get("lat"), "lng": c.get("lng"),        # 판단에는 안 쓰고 응답(지도 마커)까지 실어 나른다
             "detail_ok": d is not None, "open_hours": d.get("open_hours") if d else None,
             "closed_that_day": d.get("closed_that_day") if d else None}
 
