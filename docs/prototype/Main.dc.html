@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>대화 화면 — 어쩌다 마주친 일본</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;family=Noto+Sans+JP:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F5F5F2}
+a{color:#1E3557}a:hover{color:#FFB6B6}
+button{font-family:inherit}
+.btn{height:40px;padding:0 16px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;border:1px solid transparent}
+.btn-p{background:#FFB6B6;color:#FFFFFF}
+.btn-s{background:#fff;color:#1E3557;border-color:#C9CDD3}
+.badge{display:inline-flex;align-items:center;justify-content:center;line-height:1;box-sizing:border-box;padding-bottom:2px !important;gap:4px;height:22px;padding:0 8px;border-radius:11px;font-size:12px;font-weight:700;white-space:nowrap}
+.chip{background:#fff;border:1px solid #D7D9DC;border-radius:18px;padding:8px 14px;font-size:13px;color:#1E3557;cursor:pointer;text-align:left}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:18px;height:18px;border:3px solid #FFDCDC;border-top-color:#EE6983;border-radius:50%;animation:spin 0.9s linear infinite}
+@keyframes pulse{0%{transform:scale(0.6);opacity:0.7}100%{transform:scale(1.6);opacity:0}}
+.pulse{animation:pulse 1.8s ease-out infinite}
+select:disabled{color:#9CA3AF}
+.send{flex:0 0 35px;width:35px;height:35px;padding:0;border:0;border-radius:50%;background:transparent;color:#E35D77;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background 0.15s}
+.send:hover{background:#FFF0F0}
+.send:focus-visible{outline:2px solid #1E3557;outline-offset:2px}
+.dd-trigger{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 10px 0 12px;border:1px solid #C9CDD3;border-radius:8px;font-size:14px;color:#1E3557;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,0.12)}
+.dd-trigger:hover{border-color:#9CA3AF}
+.dd-trigger:disabled{cursor:not-allowed;color:#9CA3AF;background:#F9FAFB !important}
+.dd-trigger:focus-visible,.dd-item:focus-visible{outline:2px solid #1E3557;outline-offset:2px}
+.dd-menu{position:absolute;top:46px;left:0;min-width:100%;box-sizing:border-box;margin:0;padding:4px;background:#fff;border:1px solid #C9CDD3;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,0.14);z-index:30;display:flex;flex-direction:column;gap:2px}
+.dd-item{width:100%;height:36px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 10px 0 12px;border:0;border-radius:6px;background:transparent;font-size:14px;color:#1E3557;cursor:pointer;text-align:left;white-space:nowrap}
+.dd-item:hover{background:#F3F4F6}
+.dd-item[aria-selected="true"]{background:#FFF0F0;color:#B03650;font-weight:700}
+.inbox:focus-within{border-color:#1E3557 !important;box-shadow:0 0 0 2px rgba(30,53,87,0.15)}
+@media (max-width: 900px){.main-row{flex-wrap:wrap !important;overflow-y:auto !important}.main-row>section{flex-basis:100% !important}}
+.tl>:not(.badge){line-height:1;padding-bottom:2px}
+</style>
+</helmet>
+<div style="position: relative; height: 100vh; min-height: 860px; display: flex; flex-direction: column; font-family: 'Noto Sans KR', 'Noto Sans JP', system-ui, sans-serif; color: #1F2733; font-size: 15px">
+
+  <!-- 상단 바 -->
+  <header style="height: 56px; flex: 0 0 56px; background: #fff; border-bottom: 1px solid #E4E4E0; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <img src="/_blob/91dcf8b1600c96463a6c5cc8fff64145" alt="ころ" style="height: 40px; width: auto; display: block">
+      <span style="font-size: 15px; color: #8A919C; font-weight: 500">어쩌다 마주친 일본</span>
+    </div>
+    <nav style="display: flex; gap: 4px" aria-label="주 메뉴">
+      <a href="Main.dc.html" style="padding: 8px 14px; border-radius: 8px; background: #FFF0F0; color: #B03650; font-weight: 700; text-decoration: none; font-size: 14px">대화</a>
+      <a href="Plans.dc.html" style="padding: 8px 14px; border-radius: 8px; color: #1E3557; text-decoration: none; font-size: 14px">내 계획</a>
+    </nav>
+  </header>
+
+  <!-- 본문 -->
+  <div class="main-row" style="flex: 1 1 auto; min-height: 0; display: flex; flex-wrap: nowrap; overflow: hidden">
+
+    <!-- ⓜ 지도 (끌어서 이동) -->
+    <section aria-label="지도" onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerCancel="{{onUp}}" style="position: relative; flex: 55 1 560px; min-height: 360px; overflow: hidden; background: #ECE8E0; cursor: {{cursor}}; touch-action: none; user-select: none">
+
+      <!-- 움직이는 지도 층 -->
+      <div style="position: absolute; inset: 0; transform: translate({{px}}%, {{py}}%); transition: {{trans}}">
+        <svg aria-hidden="true" style="position: absolute; left: -500%; top: -500%; width: 1100%; height: 1100%">
+          <defs>
+            <pattern id="streets" width="240" height="240" patternUnits="userSpaceOnUse">
+              <rect width="240" height="240" fill="#ECE8E0"></rect>
+              <rect x="76" y="54" width="92" height="56" rx="6" fill="#D6E6C8"></rect>
+              <path d="M0 30 H240 M0 150 H240 M40 0 V240 M200 0 V240" stroke="#FFFFFF" stroke-width="12" fill="none"></path>
+              <path d="M0 90 H240 M0 205 H240 M120 0 V240" stroke="#FFFFFF" stroke-width="5" fill="none"></path>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#streets)"></rect>
+        </svg>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style="position: absolute; left: -100%; top: 0; width: 300%; height: 100%">
+          <path d="M0 46 C 15 42, 25 50, 40 46 S 70 42, 100 48" stroke="#BFD6EA" stroke-width="30" fill="none" vector-effect="non-scaling-stroke"></path>
+        </svg>
+
+        <!-- 지역 이름 -->
+        <sc-for list="{{areaLabels}}" as="l" hint-placeholder-count="12">
+          <span style="position: absolute; left: {{l.lx}}%; top: {{l.ly}}%; transform: translate(-50%, 16px); font-size: 12px; font-weight: 700; color: #6B7280; white-space: nowrap; pointer-events: none">{{l.name}}</span>
+        </sc-for>
+
+        <!-- 탐색 범위 1km 원 -->
+        <sc-if value="{{showCircle}}" hint-placeholder-val="{{ true }}">
+          <div style="position: absolute; left: {{cx}}%; top: {{cy}}%; width: 320px; height: 320px; margin: -160px 0 0 -160px; border-radius: 50%; background: rgba(255,182,182,0.08); border: 2px solid rgba(238,105,131,0.55); pointer-events: none" aria-hidden="true"></div>
+          <div style="position: absolute; left: {{cx}}%; top: {{cy}}%; transform: translate(16px, 8px); font-size: 12px; font-weight: 700; color: #B03650; background: rgba(255,255,255,0.92); padding: 2px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none">{{centerLabel}}</div>
+        </sc-if>
+        <sc-if value="{{showCenterDot}}" hint-placeholder-val="{{ false }}">
+          <div style="position: absolute; left: {{cx}}%; top: {{cy}}%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #EE6983; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); pointer-events: none" aria-hidden="true"></div>
+        </sc-if>
+
+        <!-- 현재 위치 (파란 점) -->
+        <sc-if value="{{gpsOn}}" hint-placeholder-val="{{ true }}">
+          <div style="position: absolute; left: {{gps.lx}}%; top: {{gps.ly}}%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: rgba(37,99,235,0.25); pointer-events: none" class="pulse" aria-hidden="true"></div>
+          <div style="position: absolute; left: {{gps.lx}}%; top: {{gps.ly}}%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #2563EB; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.35); pointer-events: none" aria-hidden="true"></div>
+          <div style="position: absolute; left: {{gps.lx}}%; top: {{gps.ly}}%; transform: translate(-50%, -38px); font-size: 12px; font-weight: 700; color: #fff; background: #2563EB; padding: 2px 8px; border-radius: 10px; white-space: nowrap; pointer-events: none">현재 위치</div>
+        </sc-if>
+
+        <sc-if value="{{showCourse}}" hint-placeholder-val="{{ true }}">
+          <!-- ⓜ-3 도보 경로 (계획 경로 지도와 같은 형식: 핑크 실선, 출발 · 복귀 깃발) -->
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none" aria-hidden="true">
+            <polyline points="48,58 48,46 40,46 40,40 40,30 58,30 58,33 58,44 67,44 67,52 67,71 53,71" fill="none" stroke="#E35D77" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></polyline>
+          </svg>
+          <div style="position: absolute; left: 48%; top: 58%; transform: translate(-50%, -50%); width: 38px; height: 38px; box-sizing: border-box; border-radius: 50%; border: 3px solid #1E3557; background: #FFFFFF; color: #1E3557; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,0.25); pointer-events: none" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 21V4"></path><path d="M6.5 4h11l-2 4 2 4h-11"></path></svg></div>
+          <span style="position: absolute; left: 48%; top: 58%; transform: translate(-50%, 24px); font-size: 12px; font-weight: 700; color: #1E3557; background: rgba(255,255,255,0.92); padding: 2px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none">출발</span>
+          <div style="position: absolute; left: 53%; top: 71%; transform: translate(-50%, -50%); width: 38px; height: 38px; box-sizing: border-box; border-radius: 50%; border: 3px solid #1E3557; background: #FFFFFF; color: #1E3557; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,0.25); pointer-events: none" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 21V4"></path><path d="M6.5 4h11l-2 4 2 4h-11"></path></svg></div>
+          <span style="position: absolute; left: 53%; top: 71%; transform: translate(-50%, 24px); font-size: 12px; font-weight: 700; color: #1E3557; background: rgba(255,255,255,0.92); padding: 2px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none">복귀 · 난바역</span>
+          <sc-for list="{{stops}}" as="s" hint-placeholder-count="3">
+            <button onClick="{{s.pick}}" aria-label="{{s.seq}}번 {{s.name}}" style="position: absolute; left: {{s.x}}%; top: {{s.y}}%; transform: translate(-50%, -100%); width: 44px; height: 52px; padding: 0; border: 0; background: transparent; cursor: pointer">
+              <svg width="44" height="52" viewBox="0 0 44 52" aria-hidden="true"><path d="M22 50C22 50 4 31 4 20A18 18 0 0 1 40 20C40 31 22 50 22 50Z" fill="{{s.color}}" stroke="{{s.ring}}" stroke-width="3"></path></svg>
+              <span style="position: absolute; left: 0; right: 0; top: 9px; text-align: center; color: {{s.numColor}}; font-weight: 700; font-size: 16px">{{s.seq}}</span>
+            </button>
+          </sc-for>
+          <div style="position: absolute; left: {{selInfo.x}}%; top: {{selInfo.y}}%; transform: translate(-50%, calc(-100% - 60px)); background: #fff; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.18); padding: 10px 14px; min-width: 180px; pointer-events: none">
+            <div style="font-size: 13px; color: #6B7280">{{selInfo.seq}}번째 장소</div>
+            <div style="font-weight: 700; color: #1E3557">{{selInfo.name}}</div>
+            <div style="font-size: 13px; margin-top: 2px">{{selInfo.arrive}}–{{selInfo.depart}}</div>
+          </div>
+        </sc-if>
+      </div>
+
+      <!-- ⓜ-1 위치 컨트롤 -->
+      <div style="position: absolute; top: 16px; left: 16px; right: 16px; display: flex; flex-direction: column; gap: 6px; z-index: 6; pointer-events: none">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; pointer-events: auto; align-self: flex-start">
+          <button onClick="{{useGps}}" aria-pressed="{{gpsPressed}}" class="btn" style="background: {{gpsBtn.bg}}; color: {{gpsBtn.fg}}; border-color: {{gpsBtn.bd}}; box-shadow: 0 1px 4px rgba(0,0,0,0.12)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path></svg>
+            현재 위치
+          </button>
+          <!-- 도시 드롭다운 -->
+          <div style="position: relative">
+            <button class="dd-trigger" onClick="{{toggleCity}}" aria-haspopup="listbox" aria-expanded="{{cityOpen}}" style="background: {{ddBtn.bg}}; border-color: {{ddBtn.bd}}">
+              <span style="font-weight: 700">도시</span>
+              <span style="min-width: 48px; text-align: left; color: {{cityTextColor}}">{{cityText}}</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate({{cityChevron}}deg); transition: transform 0.15s" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+            </button>
+            <sc-if value="{{cityOpen}}" hint-placeholder-val="{{ false }}">
+              <ul role="listbox" aria-label="도시" class="dd-menu">
+                <sc-for list="{{cityItems}}" as="c" hint-placeholder-count="5">
+                  <li style="list-style: none">
+                    <button role="option" aria-selected="{{c.sel}}" class="dd-item" onClick="{{c.pick}}" onKeyDown="{{ddKey}}">
+                      <span>{{c.name}}</span>
+                      <sc-if value="{{c.sel}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if>
+                    </button>
+                  </li>
+                </sc-for>
+              </ul>
+            </sc-if>
+          </div>
+          <!-- 지역 드롭다운 -->
+          <div style="position: relative">
+            <button class="dd-trigger" onClick="{{toggleArea}}" aria-haspopup="listbox" aria-expanded="{{areaOpen}}" disabled="{{areaDisabled}}" style="background: {{ddBtn.bg}}; border-color: {{ddBtn.bd}}">
+              <span style="font-weight: 700">지역</span>
+              <span style="min-width: 64px; text-align: left; color: {{areaTextColor}}">{{areaText}}</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate({{areaChevron}}deg); transition: transform 0.15s" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+            </button>
+            <sc-if value="{{areaOpen}}" hint-placeholder-val="{{ false }}">
+              <ul role="listbox" aria-label="지역" class="dd-menu">
+                <sc-for list="{{areaItems}}" as="a" hint-placeholder-count="3">
+                  <li style="list-style: none">
+                    <button role="option" aria-selected="{{a.sel}}" class="dd-item" onClick="{{a.pick}}" onKeyDown="{{ddKey}}">
+                      <span>{{a.name}}</span>
+                      <sc-if value="{{a.sel}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if>
+                    </button>
+                  </li>
+                </sc-for>
+              </ul>
+            </sc-if>
+          </div>
+          <button onClick="{{startPick}}" aria-pressed="{{pickPressed}}" class="btn" style="background: {{pickBtn.bg}}; color: {{pickBtn.fg}}; border-color: {{pickBtn.bd}}; box-shadow: 0 1px 4px rgba(0,0,0,0.12)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>
+            지도에서 선택
+          </button>
+        </div>
+        <sc-if value="{{hasHint}}" hint-placeholder-val="{{ true }}">
+          <div style="align-self: flex-start; background: rgba(30,53,87,0.88); color: #fff; font-size: 12px; padding: 5px 10px; border-radius: 6px">{{ddHint}}</div>
+        </sc-if>
+      </div>
+
+      <!-- 지도에서 선택: 가운데 고정 핀 -->
+      <sc-if value="{{picking}}" hint-placeholder-val="{{ false }}">
+        <div style="position: absolute; left: 50%; top: 50%; width: 320px; height: 320px; margin: -160px 0 0 -160px; border-radius: 50%; border: 2px dashed rgba(238,105,131,0.8); background: rgba(255,182,182,0.06); pointer-events: none; z-index: 4" aria-hidden="true"></div>
+        <div style="position: absolute; left: 50%; top: 50%; width: 14px; height: 6px; margin: -3px 0 0 -7px; border-radius: 50%; background: rgba(0,0,0,0.3); pointer-events: none; z-index: 4" aria-hidden="true"></div>
+        <div style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, calc(-100% - {{pinLift}}px)); transition: transform 0.15s; pointer-events: none; z-index: 5" aria-hidden="true">
+          <svg width="40" height="52" viewBox="0 0 26 32"><path d="M13 31C13 31 1 18.5 1 11.5A12 12 0 0 1 25 11.5C25 18.5 13 31 13 31Z" fill="#EE6983" stroke="#fff" stroke-width="1.5"></path><circle cx="13" cy="11.5" r="4" fill="#fff"></circle></svg>
+        </div>
+        <div style="position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 6; width: min(440px, calc(100% - 32px)); background: #fff; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.2); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+          <div>
+            <div style="font-weight: 700; color: #1E3557">지도를 끌어 핀을 원하는 위치에 맞추세요</div>
+            <div style="font-size: 13px; color: #4B5563">핀을 중심으로 반경 1km 안에서 코스를 찾아요</div>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 8px">
+            <button class="btn btn-s" onClick="{{cancelPick}}">취소</button>
+            <button class="btn btn-p" onClick="{{confirmPick}}">이 위치로 탐색</button>
+          </div>
+        </div>
+      </sc-if>
+
+      <div style="position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: #4B5563; background: rgba(255,255,255,0.85); padding: 3px 8px; border-radius: 4px; z-index: 3; pointer-events: none">Google 지도 영역 (프로토타입에서는 모형 · 끌어서 이동)</div>
+    </section>
+
+    <!-- 오른쪽 열 -->
+    <section aria-label="대화와 실행 과정" style="flex: 45 1 420px; min-width: 0; display: flex; flex-direction: column; background: #F5F5F2; border-left: 1px solid #E4E4E0; min-height: 0; overflow: hidden">
+
+      <!-- ① ② -->
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: #fff; border-bottom: 1px solid #E4E4E0">
+        <button onClick="{{recenter}}" style="display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; font-size: 14px; color: #1E3557; cursor: pointer; padding: 6px 0; text-align: left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{locIconColor}}" stroke-width="2.2" aria-hidden="true"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>
+          <b>{{locLabel}}</b>
+        </button>
+        <button class="btn btn-s" style="height: 36px">새 대화</button>
+      </div>
+
+      <!-- 대화 영역 -->
+      <div aria-live="polite" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+
+        <sc-if value="{{isWelcome}}" hint-placeholder-val="{{ false }}">
+          <div style="background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06)">
+            <div style="font-size: 20px; font-weight: 700; color: #1E3557; margin-bottom: 6px">어디서, 몇 시까지 걸을까요?</div>
+            <div style="color: #4B5563">지금 있는 곳과 돌아갈 시각을 알려 주시면 걸어서 돌 코스를 짜 드려요.</div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-start">
+            <span style="font-size: 13px; color: #6B7280">이렇게 물어보세요</span>
+            <button class="chip">난바, 18시까지 난바역으로 돌아와야 해. 걸어서 2~3곳 돌 코스 짜 줘</button>
+            <button class="chip">사용법 알려줘</button>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{hasTurn}}" hint-placeholder-val="{{ true }}">
+          <div style="align-self: flex-end; max-width: 80%; background: #1E3557; color: #fff; padding: 10px 14px; border-radius: 14px 14px 4px 14px">난바, 18시까지 난바역으로 돌아와야 해. 걸어서 2~3곳 돌 코스 짜 줘</div>
+        </sc-if>
+
+        <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+          <div style="align-self: flex-start; display: flex; align-items: center; gap: 10px; background: #fff; padding: 14px 16px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06)">
+            <span class="spin" aria-hidden="true"></span>
+            <div>
+              <div style="font-weight: 700">코스를 짜는 중…</div>
+              <div style="font-size: 13px; color: #6B7280">외부 API를 확인하고 있어요</div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showCourse}}" hint-placeholder-val="{{ true }}">
+          <article style="background: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); display: flex; flex-direction: column; gap: 14px">
+            <p style="margin: 0; white-space: pre-line; line-height: 1.6">난바 주변에서 걸어서 돌 수 있는 3곳 코스예요.
+16:55에 난바역에 도착해서 18시 약속까지 여유가 1시간 있어요.</p>
+
+            <ul style="margin: 0; padding: 10px 12px; list-style: none; background: #FFF8E1; border-radius: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #6B4E00">
+              <li style="display: flex; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9A6B00" stroke-width="2" style="flex: 0 0 16px; margin-top: 2px" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>'난바'는 미리 정한 중심 좌표를 기준으로 조회했습니다.</li>
+              <li style="display: flex; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9A6B00" stroke-width="2" style="flex: 0 0 16px; margin-top: 2px" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>후보가 부족해 반경을 1km에서 1.5km로 넓혀 검색했습니다.</li>
+            </ul>
+
+            <div>
+              <div style="font-weight: 700; color: #1E3557; margin-bottom: 8px">코스</div>
+              <div style="display: flex; align-items: center; gap: 10px; font-size: 14px; color: #4B5563; padding: 4px 0">
+                <span style="width: 28px; margin-left: 12px; text-align: center; font-size: 12px; font-weight: 700; color: #6B7280">출발</span>
+                <span>난바 중심 (14:05)</span>
+              </div>
+              <sc-for list="{{stops}}" as="s" hint-placeholder-count="3">
+                <div style="display: flex; align-items: center; gap: 6px; padding: 2px 0 2px 30px; font-size: 13px; color: #6B7280; border-left: 2px dashed #D1D5DB; margin-left: 25px">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="13" cy="4" r="2"></circle><path d="M10 21l2-6 3 3v3M9 12l2-4 4 3 3 1M11 8l-3 4"></path></svg>
+                  도보 {{s.walk}}분
+                </div>
+                <div style="border-radius: 10px; border: 2px solid {{s.rowBorder}}; background: {{s.rowBg}}">
+                <button onClick="{{s.pick}}" style="width: 100%; text-align: left; display: flex; gap: 10px; padding: 10px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; font: inherit; color: inherit">
+                  <span style="flex: 0 0 28px; height: 28px; border-radius: 50%; background: {{s.color}}; color: {{s.numColor}}; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 14px">{{s.seq}}</span>
+                  <span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+                    <span class="tl" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+                      <b style="font-size: 15px; color: #1E3557">{{s.name}}</b>
+                      <span class="badge" style="background: {{s.badgeBg}}; color: {{s.badgeFg}}">{{s.badge}}</span>
+                    </span>
+                    <sc-if value="{{s.hasSummary}}" hint-placeholder-val="{{ true }}"><span lang="{{s.summaryLang}}" style="font-size: 12px; color: #6B7280">{{s.summary}}</span></sc-if>
+                    <sc-if value="{{s.meal}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #4B5563">{{s.genreKo}} (<span lang="ja">{{s.genre}}</span>) · {{s.budget}} <span style="color: #6B7280">(약 {{s.budgetKrw}})</span></span></sc-if>
+                    <span style="display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px">
+                      <span style="color: #4B5563">영업 종료 {{s.close}}</span>
+                      <b style="color: #B03650">늦어도 {{s.latest}} 출발</b>
+                    </span>
+                  </span>
+                  <span style="flex: 0 0 auto; text-align: right; font-size: 14px; white-space: nowrap">
+                    <b>{{s.arrive}} → {{s.depart}}</b><br><span style="font-size: 13px; color: #6B7280">{{s.stay}}분 체류</span>
+                  </span>
+                </button>
+                <sc-if value="{{s.meal}}" hint-placeholder-val="{{ false }}">
+                  <div style="padding: 0 10px 10px 48px; font-size: 13px"><a href="#">HotPepper에서 보기 ↗</a></div>
+                </sc-if>
+                </div>
+              </sc-for>
+              <div style="display: flex; align-items: center; gap: 6px; padding: 2px 0 2px 30px; font-size: 13px; color: #6B7280; border-left: 2px dashed #D1D5DB; margin-left: 25px">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="13" cy="4" r="2"></circle><path d="M10 21l2-6 3 3v3M9 12l2-4 4 3 3 1M11 8l-3 4"></path></svg>
+                도보 15분
+              </div>
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; padding: 6px 0">
+                <span style="display: flex; gap: 10px; align-items: center"><span style="width: 28px; margin-left: 12px; text-align: center; font-size: 12px; font-weight: 700; color: #6B7280">복귀</span><span>난바역 · 도착 예정 <b>16:55</b></span></span>
+                <span style="color: #4B5563">총 도보 <b>45분</b></span>
+              </div>
+            </div>
+
+            <div>
+              <div style="font-weight: 700; color: #1E3557; margin-bottom: 8px">주변 식당</div>
+              <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+                <div style="border: 1px solid #E5E7EB; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 4px">
+                  <a href="#" style="font-weight: 700">[가게 이름 A] ↗</a>
+                  <span lang="ja" style="font-size: 12px; color: #6B7280">難波駅すぐ 名物串カツ</span>
+                  <span style="font-size: 13px; color: #4B5563">이자카야 (<span lang="ja">居酒屋</span>) · 2,001~3,000円 <span style="color: #6B7280">(약 18,200~27,400원)</span></span>
+                  <span style="font-size: 12px; color: #6B7280">大阪市中央区難波 [주소]</span>
+                  <span class="tl" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap"><span class="badge" style="background: #E3F4EA; color: #1C6E3F">✓ 가능</span><span style="font-size: 12px; color: #4B5563">17:00 영업 시작</span></span>
+                </div>
+                <div style="border: 1px solid #E5E7EB; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 4px">
+                  <a href="#" style="font-weight: 700">[가게 이름 B] ↗</a>
+                  <span style="font-size: 13px; color: #4B5563">카페 (<span lang="ja">カフェ</span>) · 예산 확인 불가</span>
+                  <span style="font-size: 12px; color: #6B7280">大阪市浪速区 [주소]</span>
+                  <span class="tl" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap"><span class="badge" style="background: #F1F2F4; color: #4B5563">판단 불가</span><span style="font-size: 12px; color: #4B5563">영업시간 정보 없음</span></span>
+                </div>
+              </div>
+              <div style="font-size: 12px; color: #6B7280; margin-top: 6px">원화는 2026-11-20 한국은행 매매기준율(100엔 = 912원)로 어림한 값이에요.</div>
+            </div>
+
+            <div>
+              <button onClick="{{toggleExcl}}" style="border: 0; background: transparent; padding: 4px 0; font: inherit; font-size: 14px; color: #1E3557; cursor: pointer; font-weight: 700">제외한 후보 2곳 {{exclArrow}}</button>
+              <sc-if value="{{exclOpen}}" hint-placeholder-val="{{ false }}">
+                <ul style="margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: #4B5563; display: flex; flex-direction: column; gap: 4px">
+                  <li><b>[장소 이름 C]</b> — 16:30 영업 종료라 체류 시간이 부족합니다</li>
+                  <li><b>이름 확인 불가</b> — 복귀 시각까지 도보로 닿지 못합니다</li>
+                </ul>
+              </sc-if>
+            </div>
+
+            <div style="display: flex; gap: 8px; padding: 10px 12px; background: #FFE5E5; border: 1px solid #FF9999; border-radius: 8px; font-size: 13px; color: #CC0000">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF0000" stroke-width="2" style="flex: 0 0 16px; margin-top: 2px" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v4M12 17h.01"></path></svg>
+              <span><b>날씨 확인 조회 실패</b> — 호출 한도에 닿았습니다. 날씨 없이 코스를 짰어요.</span>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end">
+              <sc-if value="{{saved}}" hint-placeholder-val="{{ false }}">
+                <button class="btn btn-s" disabled="disabled" style="color: #1C6E3F; border-color: #A7D7B9">저장됨 ✓</button>
+              </sc-if>
+              <sc-if value="{{notSaved}}" hint-placeholder-val="{{ true }}">
+                <button class="btn btn-p" onClick="{{openModal}}">이 코스 저장</button>
+              </sc-if>
+            </div>
+          </article>
+        </sc-if>
+      </div>
+
+      <!-- ⑦ ⑧ 입력 -->
+      <div style="background: #fff; border-top: 1px solid #E4E4E0; display: flex; flex-direction: column">
+        <div style="padding: 10px 16px">
+         <div class="inbox" style="display: flex; align-items: center; gap: 2px; padding-right: 4px; border: 1px solid #C9CDD3; border-radius: 8px; background: {{inputBg}}">
+          <label style="flex: 1 1 auto; display: flex; min-width: 0">
+            <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">요청 입력</span>
+            <textarea rows="2" placeholder="지금 어디서, 몇 시까지, 어떤 곳을 걷고 싶은지 적어 주세요" style="flex: 1 1 auto; min-width: 0; resize: none; font: inherit; font-size: 14px; padding: 10px 12px; border: 0; outline: none; border-radius: 8px; background: transparent"></textarea>
+          </label>
+          <button class="send" aria-label="보내기" style="opacity: {{sendOpacity}}">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><path d="M6 11l6-6 6 6"></path></svg>
+          </button>
+         </div>
+        </div>
+        <span style="font-size: 12px; line-height: 16px; color: #6B7280; text-align: right; padding: 5px 16px; border-top: 1px solid #ECECE8; background: #FAFAF8">0/500 · Enter 보내기, Shift+Enter 줄바꿈</span>
+      </div>
+
+      <!-- ⑪ 실행 과정 패널 -->
+      <div style="flex: 0 0 {{panelBasis}}; display: flex; flex-direction: column; background: #FBFBFA; border-top: 1px solid #DCDCD6; min-height: 0; overflow: hidden; transition: flex-basis 0.35s ease">
+        <button onClick="{{togglePanel}}" aria-expanded="{{panelOpen}}" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; border: 0; background: #fff; border-bottom: 1px solid #ECECE8; font: inherit; cursor: pointer; color: #1E3557">
+          <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><b>실행 과정</b><span style="font-size: 13px; color: #4B5563">{{panelHead}}</span></span>
+          <span aria-hidden="true" style="font-size: 13px">{{panelArrow}}</span>
+        </button>
+        <sc-if value="{{ true }}" hint-placeholder-val="{{ true }}">
+          <div aria-hidden="{{panelHidden}}" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 16px; font-size: 13px; visibility: {{panelVis}}; opacity: {{panelOpacity}}; transition: opacity 0.25s ease, visibility 0s linear {{panelVisDelay}}">
+            <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; align-items: center; gap: 8px; color: #4B5563"><span class="spin" aria-hidden="true"></span>요청 #1 · 처리 중…</div>
+            </sc-if>
+            <sc-if value="{{showCourse}}" hint-placeholder-val="{{ true }}">
+              <div class="tl" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px">
+                <b>요청 #1</b><span style="color: #4B5563">· 난바, 18시까지 난바역으로…</span>
+                <span class="badge" style="background: #E3F4EA; color: #1C6E3F">✓ ok</span>
+                <span style="color: #4B5563">6.2s</span>
+                <span class="badge" style="background: #EEE8FB; color: #5B3DB8">◆ 재계획 1회</span>
+              </div>
+              <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
+                <sc-for list="{{trace}}" as="t" hint-placeholder-count="10">
+                  <li style="display: flex; align-items: baseline; gap: 8px; padding: 4px 8px 4px {{t.pad}}px; border-radius: 6px; background: {{t.bg}}; border-left: {{t.bl}}; color: {{t.fg}}">
+                    <span style="flex: 0 0 16px; color: #9CA3AF; font-size: 11px">{{t.seq}}</span>
+                    <span style="flex: 1 1 auto; min-width: 0"><b style="font-weight: {{t.w}}">{{t.label}}</b> <span style="color: #6B7280">{{t.detail}}</span></span>
+                    <span style="flex: 0 0 auto; font-weight: 700; color: {{t.resColor}}">{{t.res}}</span>
+                  </li>
+                </sc-for>
+              </ol>
+            </sc-if>
+          </div>
+        </sc-if>
+      </div>
+    </section>
+  </div>
+
+  <footer style="flex: 0 0 auto; padding: 8px 20px; background: #fff; border-top: 1px solid #E4E4E0; font-size: 12px; color: #4B5563; display: flex; flex-wrap: wrap; gap: 4px 16px">
+    <span>장소 정보: Google Maps</span>
+    <span>식당 정보: <a href="http://webservice.recruit.co.jp/" class="notranslate" translate="no">Powered by ホットペッパーグルメ Webサービス</a></span>
+    <span>Weather data: OpenWeather</span>
+    <span>환율: 한국은행 ECOS</span>
+  </footer>
+
+  <!-- 드롭다운 바깥 클릭 시 닫기 -->
+  <sc-if value="{{ddOpen}}" hint-placeholder-val="{{ false }}">
+    <button aria-label="메뉴 닫기" tabindex="-1" onClick="{{closeDd}}" style="position: absolute; inset: 0; z-index: 5; border: 0; padding: 0; background: transparent; cursor: default"></button>
+  </sc-if>
+
+  <!-- 위치 오류 배너 -->
+  <sc-if value="{{hasAlert}}" hint-placeholder-val="{{ false }}">
+    <div role="alert" style="position: absolute; top: 68px; left: 50%; transform: translateX(-50%); z-index: 15; background: #FFF8E1; color: #6B4E00; border: 1px solid #F1D98A; border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.12)">
+      <b>{{alert}}</b>
+      <button onClick="{{closeAlert}}" aria-label="닫기" style="border: 0; background: transparent; font-size: 18px; color: #6B4E00; cursor: pointer; width: 28px; height: 28px">×</button>
+    </div>
+  </sc-if>
+
+  <!-- M-01 계획 저장 -->
+  <sc-if value="{{modal}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(20,28,40,0.45); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px">
+      <div role="dialog" aria-modal="true" aria-labelledby="m01t" style="width: 100%; max-width: 460px; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 12px 40px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 14px">
+        <h2 id="m01t" style="margin: 0; font-size: 20px; color: #1E3557">코스를 계획으로 저장</h2>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; color: #374151">제목
+          <input value="난바 즉흥 코스" style="font: inherit; font-size: 15px; font-weight: 400; height: 40px; padding: 0 12px; border: 1px solid #C9CDD3; border-radius: 8px">
+        </label>
+        <dl style="margin: 0; display: grid; grid-template-columns: 56px 1fr; gap: 8px 12px; font-size: 14px">
+          <dt style="color: #6B7280">날짜</dt><dd style="margin: 0">2026-11-21</dd>
+          <dt style="color: #6B7280">시간</dt><dd style="margin: 0">14:05 ~ 18:00 (복귀)</dd>
+          <dt style="color: #6B7280">장소</dt>
+          <dd style="margin: 0; display: flex; flex-direction: column; gap: 4px">
+            <span>① 호젠지 14:13–14:53</span>
+            <span>② ○○ 라멘 15:05–15:45 <span class="badge" style="background: #E7ECF4; color: #1E3557">식사</span></span>
+            <span>③ 가미가타 우키요에관 15:55–16:40</span>
+          </dd>
+        </dl>
+        <p style="margin: 0; font-size: 12px; color: #6B7280">날짜·시각·장소는 저장한 뒤 '내 계획'에서 고칠 수 있어요.</p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px">
+          <button class="btn btn-s" onClick="{{closeModal}}">취소</button>
+          <button class="btn btn-p" onClick="{{doSave}}">저장</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position: absolute; top: 68px; left: 50%; transform: translateX(-50%); z-index: 15; background: #E3F4EA; color: #1C6E3F; border: 1px solid #A7D7B9; border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.12)">
+      <b>계획을 저장했습니다</b>
+      <a href="Plans.dc.html" style="color: #1C6E3F; font-weight: 700">계획 보기</a>
+      <button onClick="{{closeToast}}" aria-label="닫기" style="border: 0; background: transparent; font-size: 18px; color: #1C6E3F; cursor: pointer; width: 28px; height: 28px">×</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["course","loading","welcome"],"default":"course","section":"화면 상태"},"gps":{"editor":"enum","options":["granted","denied"],"default":"granted","section":"화면 상태"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 2, panelOpen: true, modal: false, saved: false, toast: false, exclOpen: false,
+      mode: null, city: '', area: '', dd: null, px: 0, py: 0, picking: false, dragging: false, anim: false, pick: null, alert: '' };
+    this.drag = null;
+  }
+  renderVals() {
+    const view = this.props.view ?? 'course';
+    const granted = (this.props.gps ?? 'granted') === 'granted';
+    const st = this.state;
+
+    // 지역 12곳 (지도 모형 위 좌표, %)
+    const AREAS = {
+      '오사카': [{ name: '난바', lx: 48, ly: 58 }, { name: '우메다', lx: 44, ly: -62 }, { name: '신사이바시', lx: 50, ly: 22 }],
+      '교토': [{ name: '교토역', lx: 190, ly: -160 }, { name: '기온', lx: 215, ly: -185 }],
+      '도쿄': [{ name: '신주쿠', lx: -300, ly: 120 }, { name: '시부야', lx: -310, ly: 170 }, { name: '긴자', lx: -250, ly: 150 }, { name: '아사쿠사', lx: -240, ly: 90 }],
+      '후쿠오카': [{ name: '하카타', lx: -150, ly: 320 }, { name: '텐진', lx: -180, ly: 320 }],
+      '삿포로': [{ name: '삿포로역', lx: 120, ly: -420 }]
+    };
+    const GPS = { lx: 45, ly: 63, city: '오사카', area: '난바' };
+    const findArea = (c, a) => (AREAS[c] || []).find((x) => x.name === a);
+    const panTo = (p) => ({ px: 50 - p.lx, py: 50 - p.ly, anim: true });
+
+    const mode = st.mode ?? (granted ? 'gps' : 'none');
+    let cityVal = '', areaVal = '';
+    if (mode === 'gps') { cityVal = GPS.city; areaVal = GPS.area; }
+    else if (mode === 'area') { cityVal = st.city; areaVal = st.area; }
+    let center = null;
+    if (mode === 'gps') center = GPS;
+    else if (mode === 'area') center = findArea(st.city, st.area);
+    else if (mode === 'pick') center = st.pick;
+
+    const areaLabels = [];
+    Object.keys(AREAS).forEach((c) => AREAS[c].forEach((a) => areaLabels.push({ name: a.name, lx: a.lx, ly: a.ly })));
+
+    const on = { bg: '#FFF0F0', fg: '#B03650', bd: '#FFB6B6' };
+    const off = { bg: '#FFFFFF', fg: '#1E3557', bd: '#C9CDD3' };
+
+    let locLabel = '위치 미설정';
+    if (mode === 'gps') locLabel = '현재 위치 사용 중 · 오사카 난바 부근';
+    else if (mode === 'area') locLabel = '지역: ' + st.city + ' · ' + st.area;
+    else if (mode === 'pick') locLabel = '지도에서 선택 (반경 1km)';
+
+    let ddHint = '';
+    if (mode === 'none' && !granted) ddHint = '현재 위치를 쓸 수 없어요. 도시를 골라 주세요';
+
+    // 코스
+    const raw = [
+      { seq: 1, name: '호젠지', x: 40, y: 40, walk: 8, arrive: '14:13', depart: '14:53', stay: 40, close: '—', latest: '17:20', badge: '야외 · 사찰', badgeBg: '#E3F4EA', badgeFg: '#1C6E3F', summary: '사찰 · 야외 · 평점 4.6 (리뷰 10.2만)', meal: false },
+      { seq: 2, name: '○○ 라멘', x: 58, y: 33, walk: 12, arrive: '15:05', depart: '15:45', stay: 40, close: '22:00', latest: '17:35', badge: '식사', badgeBg: '#E7ECF4', badgeFg: '#1E3557', summary: '難波駅すぐ 濃厚とんこつラーメン', genre: 'ラーメン', genreKo: '라멘', budget: '1,001~1,500円', budgetKrw: '9,100~13,700원', meal: true },
+      { seq: 3, name: '가미가타 우키요에관', x: 67, y: 52, walk: 10, arrive: '15:55', depart: '16:40', stay: 45, close: '18:00', latest: '17:45', badge: '실내', badgeBg: '#EEF0F3', badgeFg: '#374151', summary: null, meal: false }
+    ];
+    const stops = raw.map((s) => {
+      const sel = st.sel === s.seq;
+      return Object.assign({}, s, {
+        color: sel ? '#EE6983' : '#FFB6B6',
+        numColor: '#FFFFFF',
+        hasSummary: !!s.summary, summaryLang: s.meal ? 'ja' : 'ko',
+        ring: '#FFFFFF',
+        rowBg: sel ? '#FFF6F6' : '#FFFFFF',
+        rowBorder: sel ? '#FFB6B6' : '#EEEEEA',
+        pick: () => this.setState({ sel: s.seq })
+      });
+    });
+    const selInfo = stops.find((s) => s.seq === st.sel) || stops[0];
+    const trace = [
+      { seq: 1, label: '요청 시작', detail: '위치 있음 · 새 대화', res: '' },
+      { seq: 2, label: '● 요청 분석', detail: '', res: '812ms' },
+      { seq: 3, label: '◇ 판단: 의도 분류', detail: '— 코스 요청', res: '' },
+      { seq: 4, label: '● 작업 계획', detail: '', res: '640ms' },
+      { seq: 5, label: '└ 장소 후보 검색', detail: '난바 · 1km · 관광', res: '✓ 420ms', ind: 1 },
+      { seq: 6, label: '└ 날씨 확인', detail: '오사카', res: '✗ RATE_LIMIT', ind: 1, err: true },
+      { seq: 7, label: '◆ 재계획 1회 — 반경 넓히기', detail: ': 후보가 2곳뿐이라 1.5km로 다시 검색', res: '', replan: true },
+      { seq: 8, label: '└ 장소 후보 검색', detail: '난바 · 1.5km', res: '✓ 390ms', ind: 2 },
+      { seq: 9, label: '└ 영업시간 확인', detail: '3곳', res: '✓ 510ms', ind: 2 },
+      { seq: 10, label: '└ 도보 시간 계산', detail: '5구간', res: '✓ 330ms', ind: 2 },
+      { seq: 11, label: '└ 주변 식당 검색', detail: '난바 · 저녁', res: '✓ 280ms', ind: 2 },
+      { seq: 12, label: '● 제약 판단', detail: '', res: '95ms' },
+      { seq: 13, label: '● 응답 작성', detail: '', res: '1.9s' },
+      { seq: 14, label: '종료', detail: '(done)', res: '' }
+    ].map((t) => ({
+      seq: t.seq, label: t.label, detail: t.detail, res: t.res,
+      pad: t.ind === 2 ? 40 : (t.ind === 1 ? 24 : 8),
+      bg: t.replan ? '#EEE8FB' : 'transparent',
+      bl: t.replan ? '4px solid #7B5CD6' : '4px solid transparent',
+      fg: t.replan ? '#4A2FA0' : '#1F2733',
+      w: t.replan ? 700 : 500,
+      resColor: t.err ? '#CC0000' : '#1C6E3F'
+    }));
+    const isCourse = view === 'course';
+    const isLoading = view === 'loading';
+
+    return {
+      stops, selInfo, trace, areaLabels,
+      gps: GPS,
+      gpsOn: granted,
+      px: st.px, py: st.py,
+      trans: st.anim ? 'transform 0.45s ease' : 'none',
+      cursor: st.dragging ? 'grabbing' : 'grab',
+      showCircle: !!center && !st.picking && mode === 'pick',
+      showCenterDot: (mode === 'area' || mode === 'pick') && !st.picking && !!center,
+      cx: center ? center.lx : 0,
+      cy: center ? center.ly : 0,
+      centerLabel: mode === 'gps' ? '현재 위치 · 반경 1km' : (mode === 'area' ? st.area + ' 중심 · 반경 1km' : '고른 위치 · 반경 1km'),
+      picking: st.picking,
+      pinLift: st.dragging ? 10 : 0,
+
+      cities: Object.keys(AREAS),
+      areas: cityVal ? AREAS[cityVal].map((a) => a.name) : [],
+      cityVal, areaVal,
+      areaDisabled: !cityVal,
+      areaPlaceholder: cityVal ? '지역 선택' : '도시를 먼저 고르세요',
+      gpsPressed: mode === 'gps',
+      pickPressed: st.picking || mode === 'pick',
+      gpsBtn: mode === 'gps' ? on : off,
+      pickBtn: (st.picking || mode === 'pick') ? on : off,
+      ddBtn: mode === 'area' ? { bg: '#FFF0F0', bd: '#FFB6B6' } : { bg: '#FFFFFF', bd: '#C9CDD3' },
+      hasHint: ddHint !== '' && !st.picking,
+      ddHint,
+      locLabel,
+      locIconColor: mode === 'gps' ? '#2563EB' : '#EE6983',
+      hasAlert: st.alert !== '',
+      alert: st.alert,
+
+      useGps: () => {
+        if (!granted) { this.setState({ alert: '위치 권한이 없어 현재 위치를 쓸 수 없습니다. 지역을 선택해 주세요.' }); return; }
+        this.setState(Object.assign({ mode: 'gps', picking: false, alert: '', dd: null }, panTo(GPS)));
+      },
+      cityOpen: st.dd === 'city',
+      areaOpen: st.dd === 'area',
+      ddOpen: !!st.dd,
+      cityChevron: st.dd === 'city' ? 180 : 0,
+      areaChevron: st.dd === 'area' ? 180 : 0,
+      cityText: cityVal || '선택',
+      cityTextColor: cityVal ? '#1E3557' : '#6B7280',
+      areaText: areaVal || (cityVal ? '선택' : '도시 먼저'),
+      areaTextColor: areaVal ? '#1E3557' : '#6B7280',
+      toggleCity: () => this.setState({ dd: st.dd === 'city' ? null : 'city' }),
+      toggleArea: () => { if (cityVal) this.setState({ dd: st.dd === 'area' ? null : 'area' }); },
+      closeDd: () => this.setState({ dd: null }),
+      ddKey: (e) => { if (e.key === 'Escape') this.setState({ dd: null }); },
+      cityItems: Object.keys(AREAS).map((c) => ({
+        name: c, sel: c === cityVal,
+        pick: () => { const a = AREAS[c][0]; this.setState(Object.assign({ mode: 'area', city: c, area: a.name, picking: false, dd: null }, panTo(a))); }
+      })),
+      areaItems: (cityVal ? AREAS[cityVal] : []).map((a) => ({
+        name: a.name, sel: a.name === areaVal,
+        pick: () => this.setState(Object.assign({ mode: 'area', city: cityVal, area: a.name, picking: false, dd: null }, panTo(a)))
+      })),
+      startPick: () => this.setState({ picking: true, alert: '', dd: null }),
+      cancelPick: () => this.setState({ picking: false }),
+      confirmPick: () => this.setState({ picking: false, mode: 'pick', pick: { lx: 50 - st.px, ly: 50 - st.py } }),
+      recenter: () => { if (center) this.setState(panTo(center)); },
+      closeAlert: () => this.setState({ alert: '' }),
+      onDown: (e) => {
+        if (e.target.closest && e.target.closest('button,select,label,a,input')) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        this.drag = { x: e.clientX, y: e.clientY, px: this.state.px, py: this.state.py, w: r.width, h: r.height };
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+        this.setState({ dragging: true, anim: false });
+      },
+      onMove: (e) => {
+        const d = this.drag;
+        if (!d) return;
+        this.setState({ px: d.px + (e.clientX - d.x) / d.w * 100, py: d.py + (e.clientY - d.y) / d.h * 100 });
+      },
+      onUp: () => {
+        if (!this.drag) return;
+        this.drag = null;
+        this.setState({ dragging: false });
+      },
+
+      showCourse: isCourse,
+      isLoading,
+      isWelcome: view === 'welcome',
+      hasTurn: view !== 'welcome',
+      inputBg: isLoading ? '#F3F4F6' : '#FFFFFF',
+      sendOpacity: isLoading ? 0.45 : 1,
+      panelOpen: st.panelOpen,
+      panelBasis: st.panelOpen ? '280px' : '44px',
+      panelArrow: st.panelOpen ? '▾ 접기' : '▸ 펼치기',
+      panelHidden: !st.panelOpen,
+      panelVis: st.panelOpen ? 'visible' : 'hidden',
+      panelOpacity: st.panelOpen ? 1 : 0,
+      panelVisDelay: st.panelOpen ? '0s' : '0.35s',
+      panelHead: isCourse ? '요청 #1 · 재계획 1회' : (isLoading ? '처리 중' : '아직 요청 없음'),
+      togglePanel: () => this.setState({ panelOpen: !st.panelOpen }),
+      exclOpen: st.exclOpen,
+      exclArrow: st.exclOpen ? '▾' : '▸',
+      toggleExcl: () => this.setState({ exclOpen: !st.exclOpen }),
+      modal: st.modal,
+      saved: st.saved,
+      notSaved: !st.saved,
+      toast: st.toast,
+      openModal: () => this.setState({ modal: true }),
+      closeModal: () => this.setState({ modal: false }),
+      doSave: () => this.setState({ modal: false, saved: true, toast: true }),
+      closeToast: () => this.setState({ toast: false })
+    };
+  }
+}
+</script>
+</body>
+</html>
